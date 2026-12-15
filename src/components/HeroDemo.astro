@@ -1,0 +1,201 @@
+---
+// A small, drawn-in-HTML version of Statzy's core move: a request becomes a dashboard,
+// and a figure in it shows where it comes from. Without JavaScript, or with reduced
+// motion, it shows its final state; otherwise it plays once when it comes into view.
+
+const weeks = ['Oct 19', 'Oct 26', 'Nov 2', 'Nov 9', 'Nov 16', 'Nov 23', 'Nov 30', 'Dec 7'];
+const thisYear = [46, 49, 52, 50, 55, 58, 47, 61];
+const lastYear = [41, 44, 47, 49, 50, 52, 53, 54];
+const below = thisYear.findIndex((v, i) => v < lastYear[i]);
+
+const W = 480;
+const H = 190;
+const top = 34;
+const base = 160;
+const max = 65;
+const group = W / weeks.length;
+const bar = 15;
+const y = (v: number) => base - ((base - top) * v) / max;
+
+const prompt = 'Weekly revenue for the last eight weeks, against last year';
+---
+
+<div class="demo" data-step="4" data-prompt={prompt}>
+  <div class="demo-top">
+    <span class="demo-crumb">Dashboards</span>
+    <span class="demo-crumb-sep" aria-hidden="true">/</span>
+    <span class="demo-crumb demo-crumb-here">Weekly revenue</span>
+    <span class="demo-draft">Draft</span>
+  </div>
+
+  <div class="demo-ask">
+    <svg class="demo-spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.4 0 .7.3.8.7.9 4.6 2.4 6.1 7 7 .4.1.7.4.7.8s-.3.7-.7.8c-4.6.9-6.1 2.4-7 7-.1.4-.4.7-.8.7s-.7-.3-.8-.7c-.9-4.6-2.4-6.1-7-7-.4-.1-.7-.4-.7-.8s.3-.7.7-.8c4.6-.9 6.1-2.4 7-7 .1-.4.4-.7.8-.7Z" fill="currentColor"/></svg>
+    <p class="demo-typed"><span class="demo-text">{prompt}</span><span class="demo-caret" aria-hidden="true"></span></p>
+  </div>
+
+  <p class="demo-plan">
+    <strong>Plan.</strong> Reads <code>orders</code>, sums the totals by week, and puts the same weeks of 2025 beside them.
+  </p>
+
+  <div class="demo-body">
+    <div class="demo-board">
+      <div class="demo-kpis">
+        <div class="demo-kpi demo-kpi-pick">
+          <span class="demo-kpi-label">Revenue</span>
+          <span class="demo-kpi-value" data-count="418240" data-format="money">$418,240</span>
+          <span class="demo-kpi-change"><span aria-hidden="true">▲</span> 7.2% vs 2025</span>
+        </div>
+        <div class="demo-kpi">
+          <span class="demo-kpi-label">Orders</span>
+          <span class="demo-kpi-value" data-count="5482">5,482</span>
+          <span class="demo-kpi-change"><span aria-hidden="true">▲</span> 4.1% vs 2025</span>
+        </div>
+        <div class="demo-kpi">
+          <span class="demo-kpi-label">Average order</span>
+          <span class="demo-kpi-value" data-count="76.29" data-format="money2">$76.29</span>
+          <span class="demo-kpi-change"><span aria-hidden="true">▲</span> 3.0% vs 2025</span>
+        </div>
+      </div>
+
+      <figure class="demo-chart">
+        <figcaption>
+          <span>Revenue by week</span>
+          <span class="demo-legend"><i class="sw sw-now"></i>2026 <i class="sw sw-then"></i>2025</span>
+        </figcaption>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Bar chart of revenue by week for the last eight weeks, 2026 against 2025. Revenue is above last year in every week but the week of November 30.">
+          {[20, 40, 60].map((v) => (
+            <line class="grid" x1="0" x2={W} y1={y(v)} y2={y(v)} />
+          ))}
+          {weeks.map((w, i) => {
+            const x = i * group + (group - bar * 2 - 3) / 2;
+            return (
+              <g class="demo-group" style={`--i:${i}`}>
+                <rect class="b-then" x={x} y={y(lastYear[i])} width={bar} height={base - y(lastYear[i])} rx="2" />
+                <rect class={i === below ? 'b-now b-low' : 'b-now'} x={x + bar + 3} y={y(thisYear[i])} width={bar} height={base - y(thisYear[i])} rx="2" />
+                <text class="tick" x={i * group + group / 2} y={H - 10} text-anchor="middle">{w}</text>
+              </g>
+            );
+          })}
+          <g class="demo-note" transform={`translate(${below * group + group / 2} ${y(lastYear[below]) - 22})`}>
+            <path d="M-5 -4h10l-5 8z" class="note-icon" />
+            <text x="9" y="4" class="note-text">Below last year</text>
+          </g>
+          <line class="axis" x1="0" x2={W} y1={base} y2={base} />
+        </svg>
+      </figure>
+    </div>
+
+    <aside class="demo-source" aria-label="Where the selected number comes from">
+      <p class="demo-source-empty">Select a number to see where it comes from.</p>
+      <div class="demo-source-full">
+        <p class="demo-source-title">Where <strong>$418,240</strong> comes from</p>
+        <dl>
+          <div><dt>Dataset</dt><dd><code>weekly_revenue</code>, certified</dd></div>
+          <div><dt>Connection</dt><dd>Sales database, PostgreSQL</dd></div>
+          <div><dt>Data as of</dt><dd>Today, 07:48</dd></div>
+        </dl>
+        <pre><code><span class="k">select</span> week,
+  <span class="k">sum</span>(total) <span class="k">as</span> revenue
+<span class="k">from</span> orders
+<span class="k">where</span> placed_at
+  &gt;= <span class="s">'2026-10-19'</span>
+<span class="k">group by</span> week</code></pre>
+      </div>
+    </aside>
+  </div>
+
+  <svg class="demo-cursor" viewBox="0 0 20 24" aria-hidden="true"><path d="M2 1.5v18.2l4.6-4.3 3 7 3.2-1.4-3-6.9h6.4z" /></svg>
+</div>
+<button class="demo-replay" type="button" hidden>Play it again</button>
+
+<script is:inline>
+  // Runs while the page is parsed, before it is painted: the demo starts empty instead
+  // of flashing its final state.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const d = document.querySelector('.demo');
+    d.dataset.step = '0';
+    d.querySelector('.demo-text').textContent = '';
+    d.querySelectorAll('[data-count]').forEach((c) => (c.dataset.final = c.textContent, c.textContent = '—'));
+  }
+</script>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const demo = document.querySelector<HTMLElement>('.demo');
+  const replay = document.querySelector<HTMLButtonElement>('.demo-replay');
+
+  if (demo && replay && !reduce.matches) {
+    const text = demo.querySelector<HTMLElement>('.demo-text')!;
+    const prompt = demo.dataset.prompt ?? '';
+    const counters = [...demo.querySelectorAll<HTMLElement>('[data-count]')];
+    const pick = demo.querySelector<HTMLElement>('.demo-kpi-pick')!;
+    const cursor = demo.querySelector<SVGElement>('.demo-cursor')!;
+    const finals = counters.map((c) => c.dataset.final ?? c.textContent ?? '');
+    let run = 0;
+
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const format = (v: number, kind?: string) =>
+      kind === 'money2'
+        ? `$${v.toFixed(2)}`
+        : `${kind === 'money' ? '$' : ''}${Math.round(v).toLocaleString('en-US')}`;
+
+    function count(el: HTMLElement, final: string, ms: number) {
+      const target = Number(el.dataset.count);
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / ms);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = t < 1 ? format(target * eased, el.dataset.format) : final;
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    async function play() {
+      const id = ++run;
+      replay!.hidden = true;
+      demo!.dataset.cursor = '';
+      cursor.style.removeProperty('--x');
+      cursor.style.removeProperty('--y');
+      demo!.dataset.step = '0';
+      text.textContent = '';
+      counters.forEach((c) => (c.textContent = '—'));
+      await wait(500);
+      demo!.dataset.step = '1';
+      for (let i = 1; i <= prompt.length; i++) {
+        if (id !== run) return;
+        text.textContent = prompt.slice(0, i);
+        await wait(prompt[i - 1] === ' ' ? 55 : 28);
+      }
+      await wait(450);
+      demo!.dataset.step = '2';
+      await wait(700);
+      demo!.dataset.step = '3';
+      counters.forEach((c, i) => count(c, finals[i], 900));
+      await wait(1500);
+      if (id !== run) return;
+      const box = demo!.getBoundingClientRect();
+      const target = pick.getBoundingClientRect();
+      cursor.style.setProperty('--x', `${target.left - box.left + target.width * 0.55}px`);
+      cursor.style.setProperty('--y', `${target.top - box.top + target.height * 0.55}px`);
+      demo!.dataset.cursor = 'on';
+      await wait(900);
+      demo!.dataset.step = '4';
+      await wait(500);
+      demo!.dataset.cursor = '';
+      replay!.hidden = false;
+    }
+
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          seen.disconnect();
+          play();
+        }
+      },
+      { threshold: 0.4 },
+    );
+    seen.observe(demo);
+    replay.addEventListener('click', play);
+  }
+</script>

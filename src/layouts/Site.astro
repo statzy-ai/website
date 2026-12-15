@@ -1,0 +1,84 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import '../styles/site.css';
+import logoSource from '../assets/statzy-logo.svg?raw';
+
+// The mark sits beside the word "Statzy", so it is decoration: no title, no ids (it appears twice).
+const logo = logoSource
+  .replace(/<title[\s\S]*?<\/title>|<desc[\s\S]*?<\/desc>/g, '')
+  .replace(/ role="img" aria-labelledby="[^"]*"/, ' aria-hidden="true" focusable="false"')
+  .replace(/ id="[^"]*"/g, '')
+  .replace(/ width="\d+" height="\d+"/, '');
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const repo = 'https://github.com/statzy-ai/statzy';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/og.png', Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="/" aria-label="Statzy, home">
+          <span class="brand-mark" set:html={logo} />
+          <span class="brand-name">Statzy</span>
+        </a>
+        <nav aria-label="Main">
+          <a href="/docs/">Docs</a>
+          <a href={repo}>GitHub</a>
+          <a class="button button-small" href="/docs/install/">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <div class="footer-brand">
+          <a class="brand" href="/" aria-label="Statzy, home">
+            <span class="brand-mark" set:html={logo} />
+            <span class="brand-name">Statzy</span>
+          </a>
+          <p>Open source software under the GNU Affero General Public License v3.0 or later.</p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/docs/">Documentation</a>
+          <a href="/docs/install/">Install and run</a>
+          <a href={repo}>Source code</a>
+          <a href={`${repo}/blob/master/CHANGELOG.md`}>Changelog</a>
+          <a href={`${repo}/blob/master/SECURITY.md`}>Security</a>
+          <a href={`${repo}/issues`}>Report a problem</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

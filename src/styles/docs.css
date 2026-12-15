@@ -1,0 +1,52 @@
+/* Statzy's colors and type for the Starlight docs. Teal grays from the mark's top bar
+   (#12535C), the app's emerald for links and actions. */
+@import '@fontsource-variable/geist';
+
+:root {
+  --sl-font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --sl-content-width: 46rem;
+
+  /* Dark theme */
+  --sl-color-accent-low: #0b3b33;
+  --sl-color-accent: #34d399;
+  --sl-color-accent-high: #bdf2e0;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e6f0ed;
+  --sl-color-gray-2: #c2d4cf;
+  --sl-color-gray-3: #8ea8a2;
+  --sl-color-gray-4: #5a7570;
+  --sl-color-gray-5: #36504c;
+  --sl-color-gray-6: #1f3739;
+  --sl-color-black: #12292c;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d3efe3;
+  --sl-color-accent: #047857;
+  --sl-color-accent-high: #064e3b;
+  --sl-color-white: #102a2e;
+  --sl-color-gray-1: #1d3a3e;
+  --sl-color-gray-2: #304d51;
+  --sl-color-gray-3: #577170;
+  --sl-color-gray-4: #889d9a;
+  --sl-color-gray-5: #c5d3d0;
+  --sl-color-gray-6: #e5eeeb;
+  --sl-color-gray-7: #f3f7f5;
+  --sl-color-black: #ffffff;
+}
+
+/* Pictures of the app read as screens, not as page decoration. */
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 8px;
+}
+
+.sl-markdown-content table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The mark beside the name, at the size of the name. */
+.site-title img {
+  height: 1.75rem;
+  width: auto;
+}

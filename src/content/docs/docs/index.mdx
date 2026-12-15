@@ -1,0 +1,61 @@
+---
+title: Introduction
+description: What Statzy is, and how to try it on your own computer in a few minutes.
+editUrl: https://github.com/statzy-ai/website/edit/main/src/content/docs/docs/index.mdx
+---
+
+Statzy builds reports and dashboards from your own data when you ask an AI assistant for them.
+It is open source and runs on your server, next to your databases, with your own AI key:
+Anthropic's Claude, or any model behind an OpenAI-compatible API, a local one included.
+
+Describe the report you need, or attach one you already receive as an Excel file, a PDF or a
+screenshot. The assistant reads your database, tells you its plan in plain words, and builds a
+draft. You change it by asking, or by clicking and typing over it. Every number can tell you
+where it comes from. When it is right, you publish it for your team, share a link, embed it in
+another site, or have it emailed every Monday.
+
+![A sales dashboard in Statzy: revenue, orders, average order and returns against the previous period, revenue by day and by category.](./images/dashboard-light.png)
+
+## Try it in a few minutes
+
+You need Docker with Compose. The first build takes a few minutes.
+
+```bash
+git clone https://github.com/statzy-ai/statzy.git
+cd statzy/deploy
+cp .env.example .env
+```
+
+Open `.env` and fill in three values:
+
+- `SECRET_KEY`: the output of `openssl rand -base64 32`. Keep a copy, as it encrypts your saved passwords.
+- `POSTGRES_PASSWORD`: the output of `openssl rand -hex 24`.
+- `ADMIN_EMAIL`: your email.
+
+Then start it and read the log:
+
+```bash
+docker compose up -d
+docker compose logs app
+```
+
+The log shows a one-time link to choose your password. Open it, sign in at
+`http://localhost:4000`, and name your organization and first team. On the home page,
+**Try with sample data** opens a working dashboard of a made-up shop, with no database of your
+own. Add your AI key in the same place to try the assistant.
+
+## Where to go next
+
+- [What Statzy does](/docs/features/): everything the platform does, by what people do with it.
+- [Install and run](/docs/install/): running it for others, with HTTPS, backups, mail and every setting.
+- [Connections](/docs/connections/): the database user each team reads with, which is what it can reach.
+- [Plugins](/docs/plugins/): writing components, themes, connectors and download formats.
+- [Development](/docs/development/): running Statzy from its source code.
+
+## Status
+
+Version 0.3.0, the first releases of a young project. Everything in these docs is built and
+covered by tests, and connectors are tested against real ClickHouse, PostgreSQL, MySQL, MariaDB
+and SQL Server servers. BigQuery and Snowflake have only been tried against an emulator and a
+stand-in server. Reports of what does not work are welcome on
+[GitHub](https://github.com/statzy-ai/statzy/issues).
