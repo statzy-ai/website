@@ -31,6 +31,7 @@ export default defineConfig({
             { label: 'Introduction', slug: 'docs' },
             { label: 'What Statzy does', slug: 'docs/features' },
             { label: 'Install and run', slug: 'docs/install' },
+            { label: 'Versions and what may change', slug: 'docs/versioning' },
           ],
         },
         {
@@ -66,6 +67,8 @@ export default defineConfig({
           items: [
             { label: 'Plugins', slug: 'docs/plugins' },
             { label: 'Development', slug: 'docs/development' },
+            { label: 'Architecture', slug: 'docs/architecture' },
+            { label: 'Written in-house', slug: 'docs/in-house' },
             { label: 'Requirements', slug: 'docs/requirements' },
           ],
         },

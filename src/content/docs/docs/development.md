@@ -7,7 +7,7 @@ Running the platform from its source code, its tests, and where things are. How 
 
 ## Run it from the source code
 
-Node 22.19 or later and pnpm 12 (`npm install -g pnpm@12.9.1`, the version the Dockerfile and CI use).
+Node 22.19 or later and pnpm 12 (`npm install -g pnpm@12`), which switches by itself to the exact version `packageManager` in `package.json` names; the Dockerfile and CI use that one too.
 
 ```bash
 pnpm install
@@ -84,11 +84,13 @@ TEST_SQLSERVER='sqlserver://sa:Test_pass_2026!@127.0.0.1:14330/?trustServerCerti
 
 `pnpm run check:plugins` checks every plugin in `plugins/` and `gallery/src/` as `pnpm run cli plugin check` checks one: the components are drawn in the server's browser with the real ECharts (the unit tests draw against a fake one), light, dark and at a phone's width, templates are tried on their sample, formats write a file and connectors load. It fails when one has a problem; `--pictures <folder>` keeps the drawings, and folders given as arguments are checked instead of all.
 
-`pnpm run test:coverage` runs the tests with coverage of `src/`, `web/` and `plugins/` (report in `coverage/`). `pnpm lint` runs ESLint. `pnpm run typecheck` checks the server, the web app, the end-to-end suite and the core plugin's sources (`web/core`, against the components' contract). `.github/workflows/ci.yml` runs on every push: types, lint, the tests (against a real ClickHouse), the ClickHouse tests on each of those versions, the end-to-end suite with the plugins' check and a Docker build, started on a real PostgreSQL. The suites against PostgreSQL, MySQL, MariaDB, SQL Server and BigQuery, and the run on a PostgreSQL instead of the embedded database, are run by hand, as above.
+`pnpm run test:coverage` runs the tests with coverage of `src/`, `web/` and `plugins/` (report in `coverage/`). `pnpm lint` runs ESLint, and `pnpm run lint:types` the two rules that read types (`eslint.types.config.js`, about half a minute): a promise nobody waits for, and a function that returns one given where its failure would be dropped. `void` before a call says that its failure is dealt with inside it. `pnpm run typecheck` checks the server, the web app, the end-to-end suite and the core plugin's sources (`web/core`, against the components' contract). `.github/workflows/ci.yml` runs on every pull request and every push to `master`: types, lint, the lint rules that read types, the tests (against real ClickHouse, PostgreSQL, MySQL and MariaDB servers), the server's tests on a PostgreSQL instead of the embedded database, the ClickHouse tests on each of those versions, the end-to-end suite with the plugins' check, `pnpm audit` of what ships, and a Docker build, started on a real PostgreSQL. The suites against SQL Server and BigQuery are run by hand, as above.
 
 Before committing: `pnpm lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run test:e2e` for web changes.
 
 ## Where things are
+
+How the parts fit together is in [architecture.md](/docs/architecture/); this is the list.
 
 | Path | Contents |
 |---|---|
@@ -126,6 +128,7 @@ Before committing: `pnpm lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run
 | `src/schedules/`, `src/investigations/` | Scheduled deliveries and alerts by email, and scheduled questions to the assistant |
 | `src/render.ts` | The headless Chromium that draws dashboards on the frame: PDFs for deliveries and the PDF button, pictures for the assistant |
 | `src/extracts.ts`, `src/housekeeping.ts`, `src/retention.ts` | Background work: scheduled extracts, and the hourly clean-up of what organizations chose not to keep |
+| `src/erase.ts` | Erasing a person: a new column that names one says there, and in `test/erase.test.ts`, whether its rows go or stay |
 | `web/src/` | Web app (React) |
 | `web/src/api/` | The web app's calls to the server, one file per part (`client.ts` holds the session, errors and downloads); `web/src/api.ts` gathers them |
 | `web/src/pages/dashboard/` | The dashboard page's hooks and components |
@@ -147,4 +150,24 @@ Before committing: `pnpm lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run
 - **Administration refuses with 404.** Something a person cannot manage answers as if it did not exist (`admin.not_found`), so the API does not reveal which organizations, teams or people there are.
 - **Every change in the administration is in the activity log.** A changing admin route has `audited('action')`, which records it once it worked, or `unaudited('why')`; `test/audit.test.ts` fails when it has neither.
 - **The body is read with `body(c)`.** The API's middleware parses a JSON body once and refuses one that is not JSON (`request.bad_json`); `body(c)` and the audit read it from the context.
-- **Each error code is translated.** `test/web/error-codes.test.ts` fails when a code a person can meet is missing from a language's catalog (`web/src/locales`).
+- **Each error has a code.** `test/web/error-codes.test.ts` fails when a mistake a person can meet has none, and when a translation of it (`web/src/locales/<language>/errors.ts`) asks for a value the server does not send. A code not translated yet is said in English.
+
+## Interface texts
+
+The web app's texts are in `web/src/locales/`, a folder for each language and a file for each part of the app. English (`en/`) says which texts there are. A page loads only the parts it shows, so opening the sign-in page does not download the settings' texts.
+
+- **Where a new text goes.** In `web/src/locales/en/`, in the file of the page that shows it (`home`, `dashboard`, `chat`, `data`, `settings`, `account`); in `view` when a dashboard opened from a link shows it too; in `common` when more than one part of the app does; in `start` when the sidebar, the tabs, the search or the sign-in page do.
+- **How a page gets its parts.** Every file loaded on its own (`import()`) says which parts it shows with `withTexts` (`web/src/i18n.ts`; the pages' are in `web/src/routes.ts`). `test/web/texts-by-page.test.ts` fails when a page shows a text of a part it does not load, and when no page shows a text.
+- **Translations.** The same key in the same file of `es/`, `pt/` and `fr/`, in the English order. The server's errors are in `errors.ts`, by code: they come in English from the server. A dashboard's own words are in `web/frame/messages.ts` and the core components' in `web/core/messages.ts`, every language in one file.
+- **What is missing.** `pnpm run texts` lists what is not translated yet, with its file and its English text. The built app shows those in English, CI lists them in the run's summary, and `pnpm run release` refuses to go on until there are none.
+- **A new language.** `src/shared/languages.ts` says what to add.
+
+## Releases
+
+1. `pnpm run release 0.4.0` writes the version's section in `CHANGELOG.md` from `changes/`, and the version in `package.json`, `README.md` and `deploy/compose.yaml`. It refuses to while a text has no translation.
+2. Read the section as someone who upgrades will, commit it on master, and push the commit with its tag: `git tag -a v0.4.0 -m "Statzy 0.4.0" && git push origin master v0.4.0`.
+3. `.github/workflows/release.yml` waits for CI to pass on that commit, builds the image on an amd64 and an arm64 machine, starts each one, and publishes `ghcr.io/statzy-ai/statzy` as `0.4.0`, `0.4` and `latest` (`latest` only for the newest version), signed. Then it writes the version's page on GitHub, with `compose.yaml` and `env.example`.
+
+A step that fails can be run again on its own (**Re-run failed jobs**). The first image of a new package is private until a person makes it public in the package's settings: the workflow stops before the version's page and says so.
+
+A commit on master that changes what the image is made of (`Dockerfile`, the dependencies, the workflow itself) builds it and starts it on both kinds of machine, without publishing.

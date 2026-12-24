@@ -61,6 +61,8 @@ The built-in `core` plugin is enabled for every team; team leads enable the othe
 | 3 | Data files (`files`, read with `ctx.file(name)`); `render` may return a promise |
 | 3.1 | The figures a component writes itself (`figures`), so a page that says them again beside it is warned |
 | 3.2 | A component's own words (`messages`) and its shape while its data is on the way (`skeleton`) in its definition; `ctx.language`; `platform.addStyle` |
+| 3.3 | What a connector reaches its database through (`network`: `lookup` and `fetch`), which checks where each connection goes |
+| 3.4 | `charts: 'basic'` in a component's definition, for one that draws with what the core components do; an older server loads the whole chart library, so nothing has to ask for this version |
 
 The minor number rises with each addition older plugins do not need, such as a manifest field or a member of the render context; the major, when something older plugins relied on changes. In the frame, `window.platform.version` and `window.platform.minor` say which contract a page is drawn under, so a component can use an addition where it is there and do without it elsewhere. A plugin that needs an addition says so, `"platform": "3.1"`, and an older server or gallery install says to update the platform instead of refusing what it does not know.
 
@@ -98,8 +100,9 @@ The server module exports `connectors`, by kind:
 ```js
 export const connectors = {
   sqlite: {
-    connect(settings, password) {
+    connect(settings, password, network) {
       // settings: { url, username, databases, defaultDatabase, timeoutMs, maxRows }
+      // network: { lookup, fetch } (contract 3.3): what a database on a server is reached through
       return {
         databases() {},                                          // ['main']: what the credential can read
         tables(databases) {},                                    // [{ database, name, rows?, comment?, engine? }]
@@ -120,6 +123,11 @@ Each of them may return a promise. The platform keeps the rest:
 - the answer is held to the connection's limits: queries at once (counted across every server process, as for the built-in connectors), its time limit (past it the query is refused and `signal` aborts), rows and bytes (the rest is cut and marked). `maxBytes` is about what the platform keeps of the answer, its rows as JSON: a connector that reads rows or pages as they come can stop keeping them there, instead of holding every row first, as `sqlserver`, `bigquery` and `snowflake` do;
 - values become what the rest of the platform keeps: big integers as numbers when exact, dates as text, binary as hex;
 - an error becomes a message in its own words, the plugin's title first. Write messages that say what to do.
+
+A connector that reaches a server opens its connections through `network`, so that where the address leads is checked each time and not only when the connection was saved. A name can be pointed somewhere else afterwards, and one place must never answer: the machine's metadata service, which on a cloud server hands out the machine's credentials.
+
+- `network.fetch` is `fetch`, for a database reached over HTTP: each address is checked, and each redirect, and credentials do not follow a redirect to another site. The `snowflake` and `bigquery` plugins use it.
+- `network.lookup` is a name lookup for sockets, in the shape of Node's: `net.connect({ host, port, lookup: network.lookup })`, `new https.Agent({ lookup: network.lookup })`, or the option a driver has for it. The `sqlserver` plugin opens its sockets with it.
 
 Name column types in words the dashboards read, so numbers and dates are told apart:
 
@@ -222,18 +230,25 @@ and removing are in every organization's activity log.
 ### What a gallery is trusted with
 
 The fingerprint proves the zip is the one its entry names: a zip changed or
-damaged on the way, or on a server that only holds the files, is refused. It
-does not prove who wrote the entry: whoever can change the index can list any
-zip with its own fingerprint, and the index is not signed. The project's
-gallery lives in the same repository as the platform's code, so whoever could
-change it could also change the platform an installation updates from: it asks
-for no more trust than the platform does.
+damaged on the way, or on a server that only holds the files, is refused. The
+signature proves who wrote the list of entries. The project's index is signed
+with a key that is neither in its repository nor in its pipeline, and the
+platform carries the public half: an index changed by someone who has the
+repository and not the key is refused whole, and so is one with no signature.
+A signature says who listed a plugin, not that its code is good, and an older
+index the project signed is still one it signed.
 
 To trust it less:
 
 - Keep your own gallery. Copy the index and the zips you reviewed to a folder
   or an https address you control, and set `PLUGIN_GALLERY` to it. Or set
   `PLUGIN_GALLERY=off` and install none.
+- Sign it, if it is at an address others could change: make a key with
+  `openssl genpkey -algorithm ed25519 -out gallery-key.pem`, keep it away from
+  the gallery, run `pnpm run cli plugin sign <index.json> --key
+  gallery-key.pem` after each change, and set `PLUGIN_GALLERY_KEY` to the public
+  key it prints. Without that setting a gallery of your own is read unsigned,
+  and **Settings › Plugins** says so.
 - Prefer plugins without server code. A plugin's components and themes run in
   the dashboard's sandboxed frame; its connectors and formats run in the
   server's process with its rights, and only when `SERVER_PLUGINS` names them,
@@ -250,11 +265,13 @@ bundle what its server code needs into its own files. An index is JSON:
 ```json
 { "plugins": [ { "name": "gauge", "version": "1.0.0", "title": "Gauge", "description": "…",
   "platform": 1, "adds": ["components"], "server": false,
-  "url": "gauge-1.0.0.zip", "sha256": "…", "size": 3116 } ] }
+  "url": "gauge-1.0.0.zip", "sha256": "…", "size": 3116 } ],
+  "signature": "…" }
 ```
 
 `url` is absolute or relative to the index; `author`, `homepage` and
-`license` are optional. Any https address can host a gallery. The project's
+`license` are optional, and so is the signature in a gallery that asks for none:
+adding a plugin takes it off, for whoever has the key to sign again. Any https address can host a gallery. The project's
 takes plugins by pull request: see [gallery/README.md](https://github.com/statzy-ai/statzy/blob/master/gallery/README.md).
 
 ## The kit
@@ -266,6 +283,7 @@ From the platform's folder, built (`pnpm build`):
 - `pnpm run cli plugin preview <folder> [--port <n>]`: a page (http://127.0.0.1:4180 by default) that draws each example in the real frame, wide and narrow, light or dark, and draws it again on every save.
 - `pnpm run cli plugin guide`: the contract, as below.
 - `pnpm run cli plugin pack <folder> [--out <folder>] [--index <index.json>]`: the plugin as a zip for a gallery, and its entry (see the gallery above).
+- `pnpm run cli plugin sign <index.json> --key <file>`: signs a gallery's index ([why](#what-a-gallery-is-trusted-with)).
 
 None of them needs the platform's database. `check` (for components) and `preview` need a browser: Playwright's Chromium (`npx playwright install chromium`) or `--browser`.
 
@@ -318,6 +336,8 @@ Next to render, a definition may carry (contract 3.2: say "platform": "3.2"):
 - messages: its own words, by language: { en: { 'x.empty': 'Nothing yet' }, es: { 'x.empty': 'Nada todavía' } }. ctx.t reads them before the platform's, in the viewer's language and then in English.
 - skeleton: how it looks while its data is on the way: { shape: 'figure' } for a card with its label, 'rows' (rows: how many, six when left out), 'line' or 'bars' (lying across when the element says orientation="horizontal"); with no shape, a plain area. height: its height in pixels when the page gives none (280 when left out), so the block does not jump when the data arrives.
 - platform.addStyle(css), called once, adds a style sheet for its components after the frame's, instead of a style element of its own.
+
+A component whose charts are the usual ones may say `charts: 'basic'` (contract 3.4): a page where every component says it, or `false`, loads a chart library a third smaller. It has the bar, line, scatter, heatmap, treemap, sankey and custom series, with grid, tooltip, legend, visualMap, calendar, markLine and markArea, drawn as SVG. Another series or part is left out of the drawing without an error, so when in doubt, `true`.
 
 The whole contract, with each member described, is `src/shared/component-context.ts` (`ComponentContext`, `ComponentImpl`). Plain JavaScript can still be checked against it, with a JSDoc line on the function that registers the components (`@param {import('…/component-context').ComponentImpl} impl`) and `checkJs`. The core plugin is written in TypeScript in `web/core` (a file per component, shared helpers in `web/core/shared`) and built into its `index.js` with `pnpm run build:core`.
 
