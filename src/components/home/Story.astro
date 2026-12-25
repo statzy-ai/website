@@ -1,0 +1,133 @@
+---
+// The first three chapters: ask, check, and who sees what. The scene behind them is drawn by
+// src/scene; here is what it needs to be read without it. Each `.frame` is where its picture goes.
+import { REPO, VERSION } from '../../site';
+import { LOW_WEEK, WEEKS, makeOrders, where, ORDER_COUNT, count } from '../../scene/orders';
+import { QUESTIONS, VIEWERS, figures, hiddenNote, source } from '../../scene/describe';
+import type { Question } from '../../scene/layouts';
+
+const orders = makeOrders();
+const low = { name: WEEKS[LOW_WEEK], rows: where(orders, (i) => orders.week[i] === LOW_WEEK), alert: true };
+const first = source(orders, 'weeks', low);
+const all = figures(orders, VIEWERS[0].stores);
+const questions = Object.entries(QUESTIONS) as [Question, (typeof QUESTIONS)[Question]][];
+---
+
+<section class="chapter hero" id="ask" data-chapter="ask">
+  <div class="pin hero-grid">
+    <h1>Ask for the report.<br />Check every number in it.</h1>
+
+    <div class="frame" data-frame>
+      <img class="poster" src="/scene/ask.webp" alt="Revenue by week in bars made of blocks, with last year’s beside each one. Only the week of November 30 is below last year." width="1600" height="900" loading="lazy" />
+    </div>
+
+    <div class="hero-copy">
+      <p class="lede">
+        Statzy builds dashboards from your own databases when you ask in plain words. It runs on your server, with
+        your own AI key, and every figure shows the data behind it.
+      </p>
+      <div class="actions">
+        <a class="button" href="#install">Install Statzy</a>
+        <a class="button button-quiet" href={REPO}>View the code</a>
+      </div>
+      <p class="fine">Open source, AGPL-3.0. Version {VERSION}.</p>
+    </div>
+
+    <div class="ask" data-ask>
+      <div class="ask-bar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.4 0 .7.3.8.7.9 4.6 2.4 6.1 7 7 .4.1.7.4.7.8s-.3.7-.7.8c-4.6.9-6.1 2.4-7 7-.1.4-.4.7-.8.7s-.7-.3-.8-.7c-.9-4.6-2.4-6.1-7-7-.4-.1-.7-.4-.7-.8s.3-.7.7-.8c4.6-.9 6.1-2.4 7-7 .1-.4.4-.7.8-.7Z" fill="currentColor" /></svg>
+        <p class="ask-text"><span data-ask-text>{QUESTIONS.weeks.ask}</span><span class="caret" aria-hidden="true"></span></p>
+      </div>
+      <p class="ask-plan" data-ask-plan aria-live="polite">{QUESTIONS.weeks.plan}</p>
+      <div class="ask-options" role="group" aria-label="Ask something else">
+        {
+          questions.map(([key, q]) => (
+            <button type="button" data-question={key} aria-pressed={key === 'weeks' ? 'true' : 'false'}>
+              {q.ask}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <p class="legend">
+      Each block is one of a sample shop’s {count(ORDER_COUNT)} orders, as thick as its total. <span class="legend-live">Point at one,
+      or click a bar to open it.</span>
+    </p>
+  </div>
+</section>
+
+<section class="chapter check" id="check" data-chapter="check" aria-labelledby="check-title">
+  <div class="pin side-left">
+    <div class="text">
+      <h2 id="check-title">Every number can say where it comes from</h2>
+      <p>
+        Click any figure, bar or cell to see its data, the dataset it reads, the query, and how fresh it is. Nobody has
+        to take a number on trust.
+      </p>
+      <div class="source" data-source>
+        <div class="source-top">
+          <div class="source-head">
+            <p class="source-what" data-source-what>{first.what}</p>
+            <label class="open-other" data-open-other hidden>
+              <span class="unseen">Open another one</span>
+              <select data-source-pick></select>
+            </label>
+          </div>
+          <p class="source-value" data-source-value>{first.value}</p>
+          <p class="source-note" data-source-note>{first.note}</p>
+        </div>
+        <dl>
+          <div><dt>Dataset</dt><dd><code data-source-dataset>{QUESTIONS.weeks.dataset}</code>, certified</dd></div>
+          <div><dt>Connection</dt><dd>Sales, PostgreSQL</dd></div>
+          <div><dt>Data from</dt><dd>07:48 today</dd></div>
+        </dl>
+        <pre tabindex="0" role="region" aria-label="The query"><code data-source-sql>{QUESTIONS.weeks.sql}</code></pre>
+        <table>
+          <caption data-source-more>{first.more}</caption>
+          <thead><tr><th scope="col">Order</th><th scope="col">Day</th><th scope="col">Store</th><th scope="col">Total</th></tr></thead>
+          <tbody data-source-rows>
+            {first.rows.map((r) => <tr><td>{r.id}</td><td>{r.day}</td><td>{r.store}</td><td>{r.total}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="frame" data-frame><img class="poster" src="/scene/check.webp" alt="" width="1600" height="900" loading="lazy" /></div>
+  </div>
+</section>
+
+<section class="chapter access" id="access" data-chapter="access" aria-labelledby="access-title">
+  <div class="pin side-right">
+    <div class="frame" data-frame><img class="poster" src="/scene/access.webp" alt="" width="1600" height="900" loading="lazy" /></div>
+    <div class="text">
+      <h2 id="access-title">Same dashboard, only the rows each person may read</h2>
+      <p>
+        Give an area its own database user, and the database decides what comes back. It holds for the dashboard, its
+        downloads, the emails and whatever the assistant is asked.
+      </p>
+      <div class="viewers" role="group" aria-label="See it as">
+        {
+          VIEWERS.map((v, i) => (
+            <button type="button" data-viewer={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+              <span class="avatar" aria-hidden="true">{v.name[0]}</span>
+              <span><strong>{v.name}</strong>{v.role}</span>
+            </button>
+          ))
+        }
+      </div>
+      <dl class="figures" aria-live="polite">
+        <div><dt>Revenue</dt><dd data-figure="revenue">{all.revenue}</dd></div>
+        <div><dt>Orders</dt><dd data-figure="orders">{all.orders}</dd></div>
+        <div><dt>Average order</dt><dd data-figure="average">{all.average}</dd></div>
+      </dl>
+      <p class="fine" data-hidden-note>{hiddenNote(all.hidden)}</p>
+      <ul class="stores" aria-label="Stores, from the bottom of each bar">
+        <li><i style="background:#12535c"></i>North</li>
+        <li><i style="background:#06ad7d"></i>Center</li>
+        <li><i style="background:#f4fffa"></i>South</li>
+        <li><i style="background:#59cfa9"></i>Online</li>
+      </ul>
+      <a class="more" href="/docs/row-access/">Row access by area</a>
+    </div>
+  </div>
+</section>

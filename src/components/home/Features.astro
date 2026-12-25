@@ -1,0 +1,183 @@
+---
+// What else Statzy does, each part shown by a small piece of it.
+import { REPO, VERSION } from '../../site';
+import { LOW_WEEK, STORES, WEEKS, makeOrders, sum, thousands, where } from '../../scene/orders';
+import { southStory } from '../../scene/describe';
+
+const orders = makeOrders();
+const story = southStory(orders);
+const stores = STORES.map((name, s) => {
+  const low = sum(orders, where(orders, (i) => orders.store[i] === s && orders.week[i] === LOW_WEEK));
+  const rest = sum(orders, where(orders, (i) => orders.store[i] === s && orders.week[i] !== LOW_WEEK)) / (WEEKS.length - 1);
+  return { name, low, rest };
+});
+const top = Math.max(...stores.flatMap((s) => [s.low, s.rest]));
+
+const databases = ['ClickHouse', 'PostgreSQL', 'MySQL and MariaDB', 'SQL Server', 'BigQuery', 'Snowflake', 'SQLite', 'CSV, Excel, JSON'];
+
+const languages = [
+  { code: 'en', name: 'English', label: 'Revenue', change: 'vs previous period' },
+  { code: 'es', name: 'Español', label: 'Ingresos', change: 'frente al periodo anterior' },
+  { code: 'pt', name: 'Português', label: 'Receita', change: 'vs período anterior' },
+  { code: 'fr', name: 'Français', label: 'Chiffre d’affaires', change: 'vs période précédente' },
+];
+---
+
+<section class="solid features" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <h2 id="features-title">What else is in it</h2>
+    <div class="bento">
+      <article class="cell tint-paper span-8 connect">
+        <div class="cell-text">
+          <h3>Your databases, as they are</h3>
+          <p>
+            Statzy queries them where they live. A small agent reaches the ones in another network by calling out, so you
+            open no port. <a href="/docs/connections/">Connections</a>
+          </p>
+        </div>
+        <div class="vignette v-connect" aria-hidden="true">
+          <ul>{databases.map((d) => <li>{d}</li>)}</ul>
+          <svg viewBox="0 0 200 320" preserveAspectRatio="none">
+            {databases.map((_, i) => <path d={`M0 ${20 + i * 40}C110 ${20 + i * 40} 90 160 200 160`} style={`--i:${i}`} />)}
+          </svg>
+          <div class="v-hub">
+            <svg viewBox="80 180 1200 780"><rect x="350" y="344" width="382" height="128" rx="64" fill="#12535C" /><rect x="134" y="713" width="644" height="135" rx="67.5" fill="#59CFA9" /><path fill="#06AD7D" d="M300 524H650C775 524 828 470 858 267C861 247 874 236 892 236C910 236 921 248 924 267C954 467 1010 524 1201 565C1218 569 1227 577 1227 590C1227 603 1218 611 1201 615C1027 649 971 701 934 873C930 893 920 904 903 904C886 904 877 893 873 873C839 716 777 655 650 655H300C264 655 234 626 234 590C234 553 264 524 300 524Z" /></svg>
+          </div>
+        </div>
+      </article>
+
+      <article class="cell tint-sun span-4 speak" data-languages>
+        <div class="cell-text">
+          <h3>In each person’s language</h3>
+          <p>The interface, the words in a dashboard and the emails, in four languages.</p>
+        </div>
+        <div class="vignette v-speak">
+          <div class="v-figure" aria-live="polite">
+            <span data-word="label">{languages[0].label}</span>
+            <strong data-word="value">$418,240</strong>
+            <span class="up"><i aria-hidden="true">▲</i> <span data-word="percent">7.2%</span> <span data-word="change">{languages[0].change}</span></span>
+          </div>
+          <div class="v-asks" role="group" aria-label="Language">
+            {
+              languages.map((l, i) => (
+                <button type="button" lang={l.code} data-code={l.code} data-label={l.label} data-change={l.change} aria-pressed={i === 0 ? 'true' : 'false'}>
+                  {l.name}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="cell tint-lilac span-5">
+        <div class="cell-text">
+          <h3>Ask the data why</h3>
+          <p>
+            An analysis assistant answers with the evidence behind each finding, and only ever reads. A question can run on a
+            schedule and email its answer.
+          </p>
+        </div>
+        <div class="vignette v-why">
+          <p class="v-question">Why was the week of {WEEKS[LOW_WEEK]} below last year?</p>
+          <p class="v-answer"><strong>The South store.</strong> It took {story.low} orders. In a usual week it takes {story.usual}. The other three held.</p>
+          <ul aria-label={`Revenue by store, a usual week and the week of ${WEEKS[LOW_WEEK]}`}>
+            {
+              stores.map((s) => (
+                <li class={s.low < s.rest * 0.5 ? 'low' : undefined}>
+                  <span>{s.name}</span>
+                  <span class="v-track">
+                    <i class="then" style={`--w:${((s.rest / top) * 100).toFixed(1)}%`} />
+                    <i class="now" style={`--w:${((s.low / top) * 100).toFixed(1)}%`} />
+                  </span>
+                  <span class="v-value">{thousands(s.low)}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </article>
+
+      <article class="cell tint-mint span-7">
+        <div class="cell-text">
+          <h3>Four ways to tell it</h3>
+          <p>
+            A panel to look at, an analysis to read, a story to scroll, or a summary that plays like a short video. In your
+            organization’s own design.
+          </p>
+        </div>
+        <div class="vignette v-forms" aria-hidden="true">
+          <figure>
+            <div class="form f-panel"><b></b><b></b><b></b><i></i><i class="s"></i></div>
+            <figcaption>Panel</figcaption>
+          </figure>
+          <figure>
+            <div class="form f-read"><h4>A good autumn</h4><u></u><u></u><i></i><u></u><u class="s"></u></div>
+            <figcaption>Analysis</figcaption>
+          </figure>
+          <figure>
+            <div class="form f-story"><strong>$60.8k</strong><span>The best week, just before the holidays</span><i></i></div>
+            <figcaption>Story</figcaption>
+          </figure>
+          <figure>
+            <div class="form f-play"><strong>+7.2%</strong><em></em><s></s></div>
+            <figcaption>Summary</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <article class="cell tint-apricot span-4">
+        <div class="cell-text">
+          <h3>It tells you when something moves</h3>
+          <p>Alerts when a figure crosses a line, moves too much or looks unusual, by email or in your team’s channel.</p>
+        </div>
+        <div class="vignette v-alert" aria-hidden="true">
+          <svg viewBox="0 0 280 110"><path class="limit" d="M0 74H280" /><path class="line" d="M0 40 28 33 56 44 84 30 112 38 140 26 168 41 196 34 224 52 252 88" /><circle cx="252" cy="88" r="5.5" /></svg>
+          <div class="v-note"><i></i><div><strong>South, below 20 orders today</strong><span>Sent to Theo and the sales channel</span></div></div>
+        </div>
+      </article>
+
+      <article class="cell tint-night span-4">
+        <div class="cell-text">
+          <h3>Plugins, and an MCP server</h3>
+          <p>
+            Add components, themes, connectors and formats. Or build dashboards from Claude Code and Claude Desktop.{' '}
+            <a href="/docs/plugins/">Plugins</a>
+          </p>
+        </div>
+        <div class="vignette v-mcp">
+          <pre tabindex="0" role="region" aria-label="Connecting Claude Code"><code>claude mcp add \
+  --transport http statzy \
+  https://statzy.example.com/mcp</code></pre>
+        </div>
+      </article>
+
+      <article class="cell tint-sky span-4">
+        <div class="cell-text">
+          <h3>Made for an organization</h3>
+          <p>Teams, areas and roles, with the sign-in you already have. <a href="/docs/features/">Everything it does</a></p>
+        </div>
+        <ul class="vignette v-org">
+          <li>Single sign-on with OpenID Connect and SAML</li>
+          <li>People kept in step with your directory, by SCIM</li>
+          <li>Two-step sign-in and passkeys</li>
+          <li>An activity log of who changed what</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="status">
+      <h2>A young project, tested in the open</h2>
+      <div>
+        <p>
+          Version {VERSION}. Everything on this page is built and covered by tests, including a suite that runs in a real
+          browser. Connectors are tested against real ClickHouse, PostgreSQL, MySQL, MariaDB and SQL Server servers.
+          BigQuery and Snowflake have only been tried against an emulator and a stand-in server.
+        </p>
+        <p>
+          If something does not work for you, <a href={`${REPO}/issues`}>open an issue</a>. What each version changed is in
+          the <a href={`${REPO}/blob/master/CHANGELOG.md`}>changelog</a>.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>

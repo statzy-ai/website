@@ -1,223 +1,37 @@
 ---
-import { Image } from 'astro:assets';
 import Site from '../layouts/Site.astro';
-import HeroDemo from '../components/HeroDemo.astro';
-import newDashboard from '../assets/screens/new-dashboard.png';
-import edit from '../assets/screens/edit.png';
-import source from '../assets/screens/where-it-comes-from.png';
-import phone from '../assets/screens/phone.png';
-
-const repo = 'https://github.com/statzy-ai/statzy';
-
-const steps = [
-  {
-    title: 'Describe it',
-    text: 'Say what you need in plain words, or attach a report you already get as an Excel file, a PDF or a screenshot. You can also start from a template, or let the assistant explore your data and suggest dashboards.',
-  },
-  {
-    title: 'Read the plan',
-    text: 'Before it builds anything, the assistant tells you which tables it reads and what it assumes. A guess about your data is said out loud, not hidden in a number.',
-  },
-  {
-    title: 'Change it',
-    text: 'Ask for changes next to the dashboard, or click and type over it: titles, blocks, widths, a chart’s options. Several people can edit at once, with undo and a version history.',
-  },
-  {
-    title: 'Publish it',
-    text: 'Publish to a team or an area, share a link with a password or an expiry, embed it in another site, or have it emailed every Monday.',
-  },
-];
-
-const features = [
-  {
-    title: 'Your databases, as they are',
-    text: 'ClickHouse, PostgreSQL, MySQL and MariaDB, SQL Server, BigQuery, Snowflake and SQLite, plus CSV, Excel and JSON files your team imports. A small agent reaches databases in another network without opening a port.',
-    link: '/docs/connections/',
-    label: 'Connections',
-  },
-  {
-    title: 'Questions about the data',
-    text: 'An analysis assistant answers with the evidence and the charts behind each finding, and only ever reads. A question can run on a schedule and email its answer.',
-    link: '/docs/features/',
-    label: 'What Statzy does',
-  },
-  {
-    title: 'Teams and who sees what',
-    text: 'Organizations, teams and areas, roles, rows limited by area through the database’s own users, single sign-on with OpenID Connect and SAML, SCIM, two-step sign-in and an activity log.',
-    link: '/docs/row-access/',
-    label: 'Row access by area',
-  },
-  {
-    title: 'Getting it to people',
-    text: 'Share links, embedding with signed links, PDF, image, CSV and Excel downloads, scheduled emails and alerts when a number crosses a line.',
-    link: '/docs/embedding/',
-    label: 'Embedding',
-  },
-  {
-    title: 'Four ways to tell it',
-    text: 'A panel of figures and charts, an analysis that reads as a document, a scrolling story, or an animated summary, each in your organization’s own design.',
-    link: '/docs/features/',
-    label: 'Formats',
-  },
-  {
-    title: 'Plugins and MCP',
-    text: 'Plugins add components, themes, connectors and download formats. Statzy is also an MCP server, so Claude Code and Claude Desktop can build dashboards in it.',
-    link: '/docs/plugins/',
-    label: 'Plugins',
-  },
-];
+import Story from '../components/home/Story.astro';
+import Make from '../components/home/Make.astro';
+import Features from '../components/home/Features.astro';
+import Install from '../components/home/Install.astro';
 ---
 
 <Site
   title="Statzy: dashboards from your own data, built by asking"
   description="Statzy is an open source platform that builds reports and dashboards from your own databases when you ask an AI assistant. It runs on your server, with your AI key, and every number shows where it comes from."
 >
-  <section class="hero">
-    <div class="wrap">
-      <h1 class="hero-title">Ask for the report.<br />Check every number in it.</h1>
-    </div>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="lede">
-          Statzy builds dashboards from your own databases when you ask for them in plain words. It runs on your
-          server with your own AI key, and every figure shows the data and the query behind it.
-        </p>
-        <div class="actions">
-          <a class="button" href="/docs/">Install Statzy</a>
-          <a class="button button-quiet" href={repo}>View the code on GitHub</a>
-        </div>
-        <p class="fine">Open source under AGPL-3.0. Version 0.4.0.</p>
-      </div>
-      <div class="hero-demo">
-        <HeroDemo />
-      </div>
-    </div>
-  </section>
+  <script is:inline slot="head">
+    // The page is laid out for the scene from the start, so nothing moves when it arrives. If it does
+    // not (no graphics, or a script that did not load), src/home.ts or this clock shows its pictures.
+    document.documentElement.classList.add('has-scene');
+    setTimeout(() => {
+      const { classList, dataset } = document.documentElement;
+      if (!dataset.gpu) classList.replace('has-scene', 'no-scene');
+    }, 8000);
+  </script>
 
-  <section class="steps" aria-labelledby="steps-title">
-    <div class="wrap steps-grid">
-      <div>
-        <h2 id="steps-title">From a sentence to a dashboard your team uses</h2>
-        <ol class="step-list">
-          {
-            steps.map((s) => (
-              <li>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
-              </li>
-            ))
-          }
-        </ol>
-      </div>
-      <div class="steps-screens">
-        <Image
-          src={newDashboard}
-          widths={[640, 960, 1280]}
-          sizes="(min-width: 1000px) 660px, 100vw"
-          alt="The New dashboard steps: describe it, rebuild a report you already get, start from a template, or explore the data."
-          class="screen"
-        />
-        <Image
-          src={edit}
-          widths={[640, 960, 1280]}
-          sizes="(min-width: 1000px) 660px, 100vw"
-          alt="Editing by hand: an outline of the blocks on the left, the dashboard in the middle, and the bar chart’s settings on the right."
-          class="screen"
-        />
-      </div>
-    </div>
-  </section>
+  <div class="scene" aria-hidden="true">
+    <canvas></canvas>
+    <div class="scene-words"></div>
+  </div>
+  <div class="scene-tip" role="status" hidden></div>
 
-  <section class="source" aria-labelledby="source-title">
-    <div class="wrap">
-      <div class="source-head">
-        <h2 id="source-title">Every number can say where it comes from</h2>
-        <p>
-          Click any figure, bar or cell to see its data, the dataset it reads, the query and how fresh it is.
-          Datasets are versioned and can be certified, and each block can explain how to read it. Nobody has to
-          take a number on trust.
-        </p>
-      </div>
-      <Image
-        src={source}
-        widths={[800, 1200, 1440]}
-        sizes="(min-width: 1180px) 1120px, 100vw"
-        alt="A key figure selected in a dashboard: a side panel says it comes from the dataset sample_sales_totals, with data from 07:48, and offers to show its query."
-        class="screen screen-wide"
-      />
-    </div>
-  </section>
-
-  <section class="features" aria-labelledby="features-title">
-    <div class="wrap features-grid">
-      <div class="features-aside">
-        <h2 id="features-title">What else is in it</h2>
-        <p>In English, Spanish, Portuguese and French: the interface, the words in each dashboard and the emails follow each person’s language.</p>
-        <Image
-          src={phone}
-          widths={[260, 390, 520]}
-          sizes="260px"
-          alt="A dashboard on a phone, with its key figures in two columns."
-          class="screen screen-phone"
-        />
-      </div>
-      <dl class="feature-list">
-        {
-          features.map((f) => (
-            <div>
-              <dt>{f.title}</dt>
-              <dd>
-                {f.text} <a href={f.link}>{f.label}</a>
-              </dd>
-            </div>
-          ))
-        }
-      </dl>
-    </div>
-  </section>
-
-  <section class="host" aria-labelledby="host-title">
-    <div class="wrap host-grid">
-      <div>
-        <h2 id="host-title">It runs on your server</h2>
-        <p>
-          Your data stays in your databases. Statzy reads them with a read-only user you choose for each team, so
-          what a team can reach is what that user can reach.
-        </p>
-        <p>
-          The AI is yours too: Anthropic’s Claude with your key, or any model behind an OpenAI-compatible API, a
-          local one included.
-        </p>
-      </div>
-      <div class="host-try">
-        <p class="host-label">Try it with Docker</p>
-        <pre class="code"><code>git clone https://github.com/statzy-ai/statzy.git
-cd statzy/deploy
-cp .env.example .env
-docker compose up -d</code></pre>
-        <p>
-          Fill in three values in <code>.env</code> before starting it. The guide covers them, and running it for
-          others with HTTPS, backups and mail.
-        </p>
-        <a class="button button-on-dark" href="/docs/">Read the install guide</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="status" aria-labelledby="status-title">
-    <div class="wrap status-grid">
-      <h2 id="status-title">A young project, tested in the open</h2>
-      <div>
-        <p>
-          Version 0.4.0. Everything described here is built and covered by tests, including a suite that runs in a
-          real browser. Connectors are tested against real ClickHouse, PostgreSQL, MySQL, MariaDB and SQL Server
-          servers. BigQuery and Snowflake have only been tried against an emulator and a stand-in server.
-        </p>
-        <p>
-          If something does not work for you, <a href={`${repo}/issues`}>open an issue</a>. What each version
-          changed is in the <a href={`${repo}/blob/master/CHANGELOG.md`}>changelog</a>.
-        </p>
-      </div>
-    </div>
-  </section>
+  <Story />
+  <Make />
+  <Features />
+  <Install />
 </Site>
+
+<script>
+  import '../home';
+</script>

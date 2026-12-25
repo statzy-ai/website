@@ -1,0 +1,64 @@
+---
+// The night: Statzy on your own server, then the mark. Both have the scene behind them.
+import { REPO } from '../../site';
+
+const quick = `docker run -d --name statzy \\
+  -p 127.0.0.1:4000:4000 \\
+  -v statzy-data:/app/data \\
+  -e SECRET_KEY="$(openssl rand -base64 32)" \\
+  -e PUBLIC_URL=http://localhost:4000 \\
+  -e ADMIN_EMAIL=you@example.com \\
+  ghcr.io/statzy-ai/statzy
+docker logs statzy`;
+
+const compose = `curl -fLO ${REPO}/releases/latest/download/compose.yaml
+curl -fL -o .env ${REPO}/releases/latest/download/env.example
+# Fill in the values .env asks for, then:
+docker compose up -d
+docker compose logs app`;
+---
+
+<section class="chapter host night" id="install" data-chapter="host" aria-labelledby="host-title">
+  <div class="pin side-left">
+    <div class="text">
+      <h2 id="host-title">It runs on your server</h2>
+      <p>
+        Your data stays in your databases, and Statzy reads it with the read-only user you choose for each team. The AI is
+        yours too: Anthropic’s
+        Claude with your key, or any model behind an OpenAI-compatible API, a local one included.
+      </p>
+      <div class="terminal" data-terminal>
+        <div class="terminal-top">
+          <div role="tablist" aria-label="Ways to install">
+            <button type="button" role="tab" id="tab-quick" aria-controls="panel-quick" aria-selected="true">Try it</button>
+            <button type="button" role="tab" id="tab-compose" aria-controls="panel-compose" aria-selected="false" tabindex="-1">For a team</button>
+          </div>
+          <button type="button" class="copy" data-copy>Copy</button>
+        </div>
+        <div role="tabpanel" id="panel-quick" aria-labelledby="tab-quick">
+          <pre tabindex="0" role="region" aria-label="Commands to try Statzy"><code>{quick}</code></pre>
+          <p>One container, with its own database. The log shows a link to choose your password; the home page has sample data to start with.</p>
+        </div>
+        <div role="tabpanel" id="panel-compose" aria-labelledby="tab-compose" hidden>
+          <pre tabindex="0" role="region" aria-label="Commands for a team"><code>{compose}</code></pre>
+          <p>Docker Compose, with PostgreSQL. The guide goes on to HTTPS, backups and mail.</p>
+        </div>
+      </div>
+      <a class="button button-mint" href="/docs/install/">Read the install guide</a>
+    </div>
+    <div class="frame" data-frame><img class="poster" src="/scene/host.webp" alt="" width="1600" height="900" loading="lazy" /></div>
+  </div>
+</section>
+
+<section class="chapter end night" data-chapter="end" aria-labelledby="end-title">
+  <div class="pin end-grid">
+    <div class="frame" data-frame><img class="poster" src="/scene/end.webp" alt="" width="1600" height="900" loading="lazy" /></div>
+    <div class="end-copy">
+      <h2 id="end-title">What would you ask your data first?</h2>
+      <div class="actions">
+        <a class="button button-mint" href="/docs/">Start with the docs</a>
+        <a class="button button-night" href={REPO}>View the code</a>
+      </div>
+    </div>
+  </div>
+</section>

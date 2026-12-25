@@ -1,0 +1,106 @@
+---
+// From a request to a published dashboard, in the order it happens, and the application itself.
+import { Image } from 'astro:assets';
+import light from '../../assets/screens/dashboard-light.png';
+import dark from '../../assets/screens/dashboard-dark.png';
+import { CATEGORIES, makeOrders, sum, thousands, where } from '../../scene/orders';
+
+const orders = makeOrders();
+const categories = CATEGORIES.map((name, c) => ({ name, value: sum(orders, where(orders, (i) => orders.category[i] === c)) }))
+  .sort((a, b) => b.value - a.value)
+  // Last year's, made up as the shop is.
+  .map((c, k) => ({ ...c, before: c.value * [0.9, 1.04, 0.88, 0.95, 0.8][k] }));
+const top = Math.max(...categories.map((c) => Math.max(c.value, c.before)));
+const shots = { widths: [800, 1200, 1440], sizes: '(min-width: 1280px) 1200px, 100vw' };
+---
+
+<section class="solid make" id="make" aria-labelledby="make-title">
+  <div class="wrap">
+    <h2 id="make-title">From a sentence to a dashboard your team uses</h2>
+    <ol class="bento steps">
+      <li class="cell tint-mint span-7">
+        <div class="cell-text">
+          <h3><span class="step">1</span>Describe it</h3>
+          <p>Say what you need, or attach the report you already get. A template or a look around your data works too.</p>
+        </div>
+        <div class="vignette v-ask" aria-hidden="true">
+          <div class="v-files">
+            <span class="v-file"><b>XLSX</b>Monday sales</span>
+            <span class="v-file"><b>PDF</b>Board report, Q3</span>
+            <span class="v-file"><b>PNG</b>Screenshot</span>
+          </div>
+          <div class="v-input">
+            Rebuild this report with our data, by store, and add the change against last month
+            <span class="v-send"><svg viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.4 8 3.2l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+          </div>
+        </div>
+      </li>
+
+      <li class="cell tint-teal span-5">
+        <div class="cell-text">
+          <h3><span class="step">2</span>Read the plan</h3>
+          <p>Before it builds, the assistant says what it reads and what it assumes. A guess is said out loud.</p>
+        </div>
+        <div class="vignette v-plan" aria-hidden="true">
+          <ul>
+            <li><i class="ok"></i>Reads <code>orders</code> and <code>stores</code></li>
+            <li><i class="ok"></i>Revenue by store and week, eight weeks</li>
+            <li class="guess"><i></i><span><strong>I assume</strong> returned orders do not count as revenue. Is that right?</span></li>
+          </ul>
+          <div class="v-buttons"><span>Yes, leave them out</span><span class="quiet">No, count them</span></div>
+        </div>
+      </li>
+
+      <li class="cell tint-sun span-5" data-change>
+        <div class="cell-text">
+          <h3><span class="step">3</span>Change it</h3>
+          <p>Ask for a change next to the dashboard, or click and type over it. Several people can edit at once.</p>
+        </div>
+        <div class="vignette v-change">
+          <p class="v-title">Revenue by category</p>
+          <ul class="v-bars" aria-label="Revenue by category">
+            {
+              categories.map((c) => (
+                <li>
+                  <span>{c.name}</span>
+                  <span class="v-track">
+                    <i class="now" style={`--w:${((c.value / top) * 100).toFixed(1)}%`} />
+                    <i class="then" style={`--w:${((c.before / top) * 100).toFixed(1)}%`} />
+                  </span>
+                  <span class="v-value">{thousands(c.value)}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <div class="v-asks" role="group" aria-label="Try a change">
+            <button type="button" data-toggle="three" aria-pressed="false">Only the top three</button>
+            <button type="button" data-toggle="before" aria-pressed="false">Add last year</button>
+          </div>
+        </div>
+      </li>
+
+      <li class="cell tint-sky span-7">
+        <div class="cell-text">
+          <h3><span class="step">4</span>Publish it</h3>
+          <p>For a team or an area, as a link, inside another site, or in everyone’s inbox on Monday.</p>
+        </div>
+        <div class="vignette v-publish" aria-hidden="true">
+          <div><strong>Sales team</strong><span>14 people can open it</span><em>Published</em></div>
+          <div><strong>Link</strong><span>Asks for a password, ends in 30 days</span><em>Copied</em></div>
+          <div><strong>Embedded</strong><span>In the shop’s intranet, with a signed link</span><em>Live</em></div>
+          <div><strong>Email</strong><span>Mondays at 08:00, to 6 people</span><em>Scheduled</em></div>
+        </div>
+      </li>
+    </ol>
+
+    <figure class="app-shot" data-compare>
+      <div class="app-pair">
+        <Image src={light} {...shots} alt="A sales dashboard in Statzy: revenue, orders, average order and returns, revenue by day and by category, and a table of stores and channels." />
+        <div class="app-dark"><Image src={dark} {...shots} alt="" /></div>
+        <span class="app-line" aria-hidden="true"></span>
+        <input type="range" min="0" max="100" value="58" aria-label="How much of the picture shows the light theme" />
+      </div>
+      <figcaption>The application, with its sample data. Drag across it to see the light and the dark theme.</figcaption>
+    </figure>
+  </div>
+</section>

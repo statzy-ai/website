@@ -1,6 +1,7 @@
 /* Statzy's colors and type for the Starlight docs. Teal grays from the mark's top bar
    (#12535C), the app's emerald for links and actions. */
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/funnel-display';
 
 :root {
   --sl-font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -33,6 +34,14 @@
   --sl-color-gray-6: #e5eeeb;
   --sl-color-gray-7: #f3f7f5;
   --sl-color-black: #ffffff;
+}
+
+/* Titles in the landing page's face. */
+.site-title,
+h1,
+.sl-markdown-content :is(h2, h3, h4) {
+  font-family: 'Funnel Display Variable', var(--sl-font);
+  letter-spacing: -0.02em;
 }
 
 /* Pictures of the app read as screens, not as page decoration. */

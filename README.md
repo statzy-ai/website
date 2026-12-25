@@ -12,6 +12,7 @@ pnpm install
 pnpm dev        # http://localhost:4321
 pnpm build      # writes the site to dist/
 pnpm preview    # serves dist/
+pnpm check      # types, in the pages and the scripts
 ```
 
 ## Where things are
@@ -19,13 +20,35 @@ pnpm preview    # serves dist/
 | Path | What it is |
 |---|---|
 | `src/pages/index.astro` | The landing page |
-| `src/components/HeroDemo.astro` | The demo at the top of the landing page, drawn in HTML |
+| `src/components/home/` | The landing page's sections, in the order they appear: `Story`, `Make`, `Features`, `Install` |
+| `src/home.ts` | What the landing page does: scrolling, the questions, the viewers, the small demos |
+| `src/scene/` | The blocks behind the landing page, drawn with WebGPU, or WebGL where there is none |
+| `src/site.ts` | The version and the repository's address the landing page shows |
+| `public/scene/` | One picture of each chapter, for browsers that cannot draw the scene |
 | `src/layouts/Site.astro` | The landing page's header, footer and metadata |
 | `src/styles/site.css` | The landing page's styles |
 | `src/styles/docs.css` | Statzy's colors and type for the docs |
 | `src/content/docs/docs/index.mdx` | The docs' introduction |
 | `src/content/docs/docs/*.md` | The docs, copied from the Statzy repository |
 | `astro.config.mjs` | The site's address and the docs' sidebar |
+
+## The scene
+
+The landing page draws a made-up shop's 5,482 orders, one block each, and moves the same blocks from
+one chart to the next.
+
+| File in `src/scene/` | What it does |
+|---|---|
+| `orders.ts` | Makes the orders. They come out the same every time, and their sums are the figures on the page |
+| `layouts.ts` | Where each block goes in each picture, and its labels |
+| `motion.ts` | Moves the blocks from one picture to another |
+| `stage.ts` | The camera, the labels, pointing at a block, and when to draw |
+| `webgpu.ts`, `webgl.ts` | The two renderers. A change to the shading goes in both |
+| `describe.ts` | The words and the queries that go with each picture |
+
+Add `?gpu=webgl` or `?gpu=webgpu` to the address to choose the renderer. Without either, or without
+JavaScript, the page shows the pictures in `public/scene/`; take them again when the scene changes.
+With reduced motion on, the pictures change without the flight between them.
 
 ## The docs
 

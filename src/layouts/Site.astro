@@ -1,16 +1,20 @@
 ---
 import '@fontsource-variable/geist';
-import '@fontsource/space-grotesk/500.css';
-import '@fontsource/space-grotesk/600.css';
+import '@fontsource-variable/funnel-display';
 import '../styles/site.css';
+import displayFont from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
+import textFont from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import logoSource from '../assets/statzy-logo.svg?raw';
+import { REPO } from '../site';
 
 // The mark sits beside the word "Statzy", so it is decoration: no title, no ids (it appears twice).
+// Its top bar takes the color of the text, so it reads on the light grounds and on the night ones.
 const logo = logoSource
   .replace(/<title[\s\S]*?<\/title>|<desc[\s\S]*?<\/desc>/g, '')
   .replace(/ role="img" aria-labelledby="[^"]*"/, ' aria-hidden="true" focusable="false"')
   .replace(/ id="[^"]*"/g, '')
-  .replace(/ width="\d+" height="\d+"/, '');
+  .replace(/ width="\d+" height="\d+"/, '')
+  .replace('fill="#12535C"', 'fill="currentColor"');
 
 interface Props {
   title: string;
@@ -19,7 +23,6 @@ interface Props {
 
 const { title, description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const repo = 'https://github.com/statzy-ai/statzy';
 ---
 
 <!doctype html>
@@ -29,30 +32,35 @@ const repo = 'https://github.com/statzy-ai/statzy';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#bfebda" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL('/og.png', Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
-      <div class="wrap header-row">
+      <div class="header-row">
         <a class="brand" href="/" aria-label="Statzy, home">
           <span class="brand-mark" set:html={logo} />
           <span class="brand-name">Statzy</span>
         </a>
         <nav aria-label="Main">
+          <a class="wide-only" href="#make">How it works</a>
+          <a class="wide-only" href="#features">What’s in it</a>
           <a href="/docs/">Docs</a>
-          <a href={repo}>GitHub</a>
-          <a class="button button-small" href="/docs/install/">Install</a>
+          <a class="wide-only" href={REPO}>GitHub</a>
+          <a class="button button-small" href="#install">Install</a>
         </nav>
       </div>
     </header>
@@ -73,10 +81,10 @@ const repo = 'https://github.com/statzy-ai/statzy';
         <nav aria-label="Footer">
           <a href="/docs/">Documentation</a>
           <a href="/docs/install/">Install and run</a>
-          <a href={repo}>Source code</a>
-          <a href={`${repo}/blob/master/CHANGELOG.md`}>Changelog</a>
-          <a href={`${repo}/blob/master/SECURITY.md`}>Security</a>
-          <a href={`${repo}/issues`}>Report a problem</a>
+          <a href={REPO}>Source code</a>
+          <a href={`${REPO}/blob/master/CHANGELOG.md`}>Changelog</a>
+          <a href={`${REPO}/blob/master/SECURITY.md`}>Security</a>
+          <a href={`${REPO}/issues`}>Report a problem</a>
         </nav>
       </div>
     </footer>
