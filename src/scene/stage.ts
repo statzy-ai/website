@@ -152,6 +152,7 @@ export class Stage {
   /** Changes the picture with nothing in between. */
   place(layout: Layout) {
     this.flight.set(layout);
+    this.walls.reset();
     this.setLabels(layout, 0);
     this.settled = false;
     this.dirty = true;
@@ -237,7 +238,7 @@ export class Stage {
     if (changed || flew || this.dirty || drift > 0.002) {
       const { out, loose, flying } = this.flight;
       const { view, right, top, width, height } = this;
-      const pieces = this.walls.bend(out, loose, flying ? shot.walls : [], { view, right, top, tan: TAN, width, height }, dt);
+      const pieces = this.walls.bend(out, loose, shot.walls, flying, { view, right, top, tan: TAN, width, height }, dt);
       this.renderer.draw(this.frame, pieces, this.cast);
       this.dirty = false;
       this.cast = false;

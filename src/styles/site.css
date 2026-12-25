@@ -397,12 +397,13 @@ html:not(.has-scene) .site-header,
 }
 
 .scene-words.on {
-  opacity: var(--seen, 1);
+  opacity: 1;
   transition: opacity 0.4s ease;
 }
 
 .scene-words span {
   position: absolute;
+  opacity: var(--told, 1);
   left: 0;
   top: 0;
   white-space: nowrap;

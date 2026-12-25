@@ -3,17 +3,20 @@
 
 import { ORDER_COUNT } from './orders';
 import { STRIDE } from './motion';
-import { smoothstep, type Mat4, type Vec3 } from './math';
+import { mix, smoothstep, type Mat4, type Vec3 } from './math';
 
 /** The edge of a block of text that faces the picture, in CSS pixels. */
 export interface Wall {
+  /** Which words it is of, and on which side. */
   id: string;
   /** Which side of the text it is. */
   edge: 'left' | 'right' | 'top' | 'bottom';
   at: number;
-  /** For a top or bottom edge, where it starts and ends. */
+  /** Where it starts and ends: across for a top or bottom edge, down for the other two. */
   from: number;
   to: number;
+  /** The pieces may go around its ends, instead of having it from one side of the window to the other. */
+  ends: boolean;
 }
 
 export interface Camera {
@@ -35,23 +38,41 @@ const FADE = 130;
 
 export class Walls {
   private drawn = new Float32Array(0);
-  /** They come and go little by little: a chapter can change with pieces in the air. */
   private known = new Map<string, { wall: Wall; strength: number }>();
+  /** How much the walls are felt: nothing with the pieces at rest, and little by little when they set off. */
+  private felt = 0;
+  private fresh = false;
+
+  /** The picture changed with nobody looking: what comes next starts with the walls in place. */
+  reset() {
+    this.known.clear();
+    this.fresh = true;
+  }
 
   /** The pieces as they are drawn: `pieces` itself when no wall is near. `loose` is how much each one is in the air. */
-  bend(pieces: Float32Array<ArrayBuffer>, loose: Float32Array, walls: Wall[], camera: Camera, dt: number): Float32Array<ArrayBuffer> {
-    for (const wall of walls) {
-      const k = this.known.get(wall.id);
-      if (k) k.wall = wall;
-      else this.known.set(wall.id, { wall, strength: 0 });
-    }
+  bend(pieces: Float32Array<ArrayBuffer>, loose: Float32Array, walls: Wall[], flying: boolean, camera: Camera, dt: number): Float32Array<ArrayBuffer> {
     const by = 1 - Math.exp(-dt / 0.09);
-    for (const [id, k] of this.known) {
-      const there = walls.some((w) => w.id === id);
-      k.strength += ((there ? 1 : 0) - k.strength) * by;
-      if (!there && k.strength < 0.01) this.known.delete(id);
+    const goal = flying ? 1 : 0;
+    this.felt = this.fresh ? goal : mix(this.felt, goal, by);
+    this.fresh = false;
+
+    const key = (wall: Wall, ends = wall.ends) => `${wall.id} ${ends}`;
+    const there = new Set(walls.map((wall) => key(wall)));
+    for (const wall of walls) {
+      const k = this.known.get(key(wall));
+      // Words come in from the edge of the window with their wall. Only a wall that changes its ends does it little by little.
+      if (k) k.wall = wall;
+      else this.known.set(key(wall), { wall, strength: this.known.has(key(wall, !wall.ends)) ? 0 : 1 });
     }
-    if (!this.known.size) return pieces;
+    for (const [id, k] of this.known) {
+      k.strength = mix(k.strength, there.has(id) ? 1 : 0, by);
+      // Words that are no longer of this picture let go at once: the pieces may be on their other side now.
+      if (!there.has(id) && (k.strength < 0.01 || !there.has(key(k.wall, !k.wall.ends)))) this.known.delete(id);
+    }
+    if (!this.known.size || this.felt < 0.01) return pieces;
+    // The ones at the sides go first: a piece they move may come to be over or under other words.
+    const upright = (wall: Wall) => (wall.edge === 'left' || wall.edge === 'right' ? 0 : 1);
+    const felt = [...this.known.values()].sort((a, b) => upright(a.wall) - upright(b.wall));
 
     if (this.drawn.length !== pieces.length) this.drawn = new Float32Array(pieces.length);
     const { drawn } = this;
@@ -74,14 +95,15 @@ export class Walls {
       const reach = (d: Vec3) => (Math.abs(lx * d[0] + ly * d[1] + lz * d[2]) * long + pieces[s + 8] * 0.6) * pixels;
       let dx = 0;
       let dy = 0;
-      for (const { wall, strength } of this.known.values()) {
+      for (const { wall, strength } of felt) {
         const beside = wall.edge === 'left' || wall.edge === 'right';
         const sign = wall.edge === 'right' || wall.edge === 'bottom' ? 1 : -1;
         const away = ((beside ? px : py) - wall.at) * sign - GAP - reach(beside ? right : top);
         if (away >= SOFT) continue;
-        const along = beside ? 1 : smoothstep(wall.from - FADE, wall.from, px) * (1 - smoothstep(wall.to, wall.to + FADE, px));
+        const on = beside ? py : px + dx;
+        const along = smoothstep(wall.from - FADE, wall.from, on) * (1 - smoothstep(wall.to, wall.to + FADE, on));
         // The farther behind the words it would be, the nearer to their edge, but never past it.
-        const push = (SOFT * Math.exp((away - SOFT) / SOFT) - away) * sign * along * strength * loose[i];
+        const push = (SOFT * Math.exp((away - SOFT) / SOFT) - away) * sign * along * strength * this.felt * loose[i];
         if (beside) dx += push;
         else dy += push;
       }

@@ -29,6 +29,7 @@ const once = (key: string, make: () => Layout) => {
   if (!l) cache.set(key, (l = make()));
   return l;
 };
+const table = () => once('table', () => layouts.table(orders));
 const pictureOf = (q: Question) => once(q, () => layouts.pictures[q](orders));
 
 /** The bar each question opens on its own: the one that asks for a look, or the largest. */
@@ -66,7 +67,7 @@ let asked = false;
 function layoutFor(name: ChapterName): Layout {
   switch (name) {
     case 'ask':
-      return asked ? pictureOf(question) : once('table', () => layouts.table(orders));
+      return asked ? pictureOf(question) : table();
     case 'check':
       return once(`${question}/${opened[question]}`, () => layouts.opened(orders, pictureOf(question), opened[question]));
     case 'access':
@@ -103,72 +104,122 @@ function where(): { a: Chapter; b: Chapter; t: number } {
       continue;
     }
     // The chapter after the solid part does not blend with the one before it: nobody sees between.
-    const apart = b.name === 'host';
-    if (top < vh * 0.95) return apart ? { a: b, b, t: 1 } : { a, b, t: smooth(clamp((vh * 0.95 - top) / (vh * 0.83))) };
+    if (b.name === 'host') {
+      if (top < vh) return { a: b, b, t: 1 };
+    } else if (top < vh * 0.95) return { a, b, t: smooth(clamp((vh * 0.95 - top) / (vh * 0.83))) };
     break;
   }
   return { a, b: a, t: 1 };
 }
 
-function rectOf(c: Chapter) {
-  const r = c.frame.getBoundingClientRect();
-  return { x: r.left, y: r.top, width: r.width, height: r.height };
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 const written = document.createRange();
 
-/** The edges of a chapter's words that face its picture. */
-function wallsOf(c: Chapter): Wall[] {
+/** A chapter's words, as one box for each side of its picture they are on, by the edge that faces the picture. */
+function wordsOf(c: Chapter): Map<Wall['edge'], Box> {
   const f = c.frame.getBoundingClientRect();
-  const walls = new Map<string, Wall>();
+  const boxes = new Map<Wall['edge'], Box>();
   for (const el of c.words) {
     // A title's box goes on after its words.
     written.selectNodeContents(el);
     const r = (/^H\d$/.test(el.tagName) ? written : el).getBoundingClientRect();
-    if (!r.width || r.bottom < 0 || r.top > height()) continue;
+    if (!r.width) continue;
     const beside = r.right <= f.left + 40 ? 'right' : r.left >= f.right - 40 ? 'left' : undefined;
     const edge = beside ?? (r.top + r.bottom < f.top + f.bottom ? 'bottom' : 'top');
-    const id = `${c.name} ${edge}`;
-    const other = walls.get(id);
-    const outer = edge === 'right' || edge === 'bottom' ? Math.max : Math.min;
-    walls.set(id, {
-      id,
-      edge,
-      at: outer(r[edge], other?.at ?? r[edge]),
-      from: Math.min(r.left, other?.from ?? r.left),
-      to: Math.max(r.right, other?.to ?? r.right),
+    const other = boxes.get(edge) ?? r;
+    boxes.set(edge, {
+      left: Math.min(r.left, other.left),
+      right: Math.max(r.right, other.right),
+      top: Math.min(r.top, other.top),
+      bottom: Math.max(r.bottom, other.bottom),
     });
   }
-  return [...walls.values()];
+  return boxes;
+}
+
+/** Pixels between the words and a picture that goes past them. */
+const CLEAR = 24;
+/** Two columns of words closer than this leave no room for a picture between them. */
+const NARROW = 280;
+
+/** Where the picture is on its way from one chapter to the next, and how much of it is seen. It never crosses the words. */
+function way(a: Chapter, b: Chapter, t: number, old: Map<Wall['edge'], Box>, next: Map<Wall['edge'], Box>) {
+  const from: Box = a.frame.getBoundingClientRect();
+  const to: Box = b.frame.getBoundingClientRect();
+  // Words beside one picture and in the way of the other: the edge on their side stops next to them.
+  const reach = (side: 'left' | 'right', words: Box | undefined, frame: Box) => {
+    if (!words) return undefined;
+    const stop = side === 'left' ? words.right + CLEAR : words.left - CLEAR;
+    return (side === 'left' ? frame.left < stop : frame.right > stop) ? stop : undefined;
+  };
+  const left = [reach('left', old.get('right'), to), reach('left', next.get('right'), from)];
+  const right = [reach('right', old.get('left'), to), reach('right', next.get('left'), from)];
+  const known = (v: number | undefined): v is number => v !== undefined;
+  const stops = { left: Math.max(...left.filter(known)), right: Math.min(...right.filter(known)) };
+  if (stacked.matches || stops.right - stops.left < NARROW) {
+    // No way around: it fades out in its place, and in again in the next one.
+    return { rect: t < 0.5 ? from : to, seen: clamp((Math.abs(t - 0.5) - 0.05) / 0.2) };
+  }
+  // First it draws in beside the words it leaves, above the ones that come; then it opens out under the first ones.
+  const [first, middle, last] = [smooth(clamp(t / 0.4)), smooth(clamp((t - 0.4) / 0.2)), smooth(clamp((t - 0.6) / 0.4))];
+  const edge = (side: 'left' | 'right') =>
+    Number.isFinite(stops[side]) ? mix(mix(from[side], stops[side], first), to[side], last) : mix(from[side], to[side], t);
+  let top = mix(from.top, to.top, t);
+  let bottom = mix(from.bottom, to.bottom, t);
+  const over = [left[1] !== undefined && next.get('right')!.top, right[1] !== undefined && next.get('left')!.top];
+  const under = [left[0] !== undefined && old.get('right')!.bottom, right[0] !== undefined && old.get('left')!.bottom];
+  for (const y of over) if (y !== false) bottom = mix(Math.min(bottom, y - CLEAR), bottom, middle);
+  for (const y of under) if (y !== false) top = mix(top, Math.max(top, y + CLEAR), middle);
+  return { rect: { left: edge('left'), right: edge('right'), top, bottom }, seen: 1 };
+}
+
+/** Farther than any window goes. */
+const FAR = 1e5;
+
+/** The edges of a chapter's words that face its picture. Between two chapters, `passing` says which one it is. */
+function wallsOf(c: Chapter, words: Map<Wall['edge'], Box>, passing?: 'old' | 'next'): Wall[] {
+  const walls: Wall[] = [];
+  for (const [edge, box] of words) {
+    const id = `${c.name} ${edge}`;
+    if (edge === 'top' || edge === 'bottom') {
+      // The other chapter's picture is past the words under the old one, and past the ones over the next one.
+      const other = c !== current && edge === (passing === 'old' ? 'top' : 'bottom');
+      if (!other) walls.push({ id, edge, at: box[edge], from: box.left, to: box.right, ends: true });
+    } else if (passing) {
+      // On the way between two chapters the pieces go around the end of the words.
+      walls.push({ id, edge, at: box[edge], from: box.top, to: box.bottom, ends: true });
+    } else walls.push({ id, edge, at: box[edge], from: -FAR, to: FAR, ends: false });
+  }
+  return walls;
 }
 
 function currentShot(): Shot {
   const { a, b, t } = where();
   current = t > 0.5 ? b : a;
   const layout = shownLayout ?? layoutFor(current.name);
-  const from = rectOf(a);
-  const to = a === b ? from : rectOf(b);
-  // There the picture does not travel behind the words: it fades out in its place and in again in the next one.
-  const way = stacked.matches ? Math.round(t) : t;
-  root.style.setProperty('--seen', stacked.matches ? clamp((Math.abs(t - 0.5) - 0.05) / 0.2).toFixed(3) : '1');
-  const rect = {
-    x: mix(from.x, to.x, way),
-    y: mix(from.y, to.y, way),
-    width: mix(from.width, to.width, way),
-    height: mix(from.height, to.height, way),
-  };
+  const [old, next] = [wordsOf(a), a === b ? undefined : wordsOf(b)];
+  const { rect, seen } = next ? way(a, b, t, old, next) : { rect: a.frame.getBoundingClientRect(), seen: 1 };
   // Two colored papers mixed halfway are mud: the way from one to the other goes by a pale one.
   const pale = a.night || b.night ? 0 : 2.6 * t * (1 - t);
   const ground = a.ground.map((v, i) => mix(mix(v, b.ground[i], t), [1, 0.975, 0.93][i], pale)) as Vec3;
   root.style.setProperty('--here', `rgb(${ground.map((v) => Math.round(v * 255)).join(' ')})`);
+  root.style.setProperty('--seen', seen.toFixed(3));
+  // The labels would not fit in a picture on its way.
+  root.style.setProperty('--told', clamp((Math.abs(t - 0.5) - 0.25) / 0.15).toFixed(3));
   return {
-    rect,
+    rect: { x: rect.left, y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top },
     min: layout.min,
     max: layout.max,
     view: viewOf(layout, current.name),
     ground,
     night: mix(a.night, b.night, t),
-    walls: still ? [] : wallsOf(current),
+    walls: still ? [] : next ? [...wallsOf(a, old, 'old'), ...wallsOf(b, next, 'next')] : wallsOf(a, old),
   };
 }
 
@@ -196,11 +247,15 @@ let pulse = 0;
 
 function follow() {
   if (!stage || !started) return;
-  const next = layoutFor(current.name);
+  // Nothing is drawn under the solid part: the chapter may have changed since the last picture.
+  const { a, b, t } = where();
+  const chapter = t > 0.5 ? b : a;
+  const next = layoutFor(chapter.name);
   if (next === shownLayout) return;
+  // Below the solid part the orders wait in their table until it is in sight.
+  if (chapter.name === 'host' && shownLayout === table() && chapter.frame.getBoundingClientRect().top > height() * 0.9) return;
   const before = shownLayout;
   shownLayout = next;
-  // Below the solid part the orders come out of their table; elsewhere from where they are.
   stage.show(next, before ? 0.75 : 0.9, before ? 1.25 : 1.4);
 }
 
@@ -265,7 +320,7 @@ async function startScene() {
     if (now) {
       // Which way out is closer? Coming back up, the stores are as they were left.
       const down = night.getBoundingClientRect().top < -solids[0].getBoundingClientRect().top + height();
-      const next = down ? once('table', () => layouts.table(orders)) : layoutFor('access');
+      const next = down ? table() : layoutFor('access');
       if (next !== shownLayout) {
         shownLayout = next;
         stage!.place(next);
