@@ -5,6 +5,7 @@ import { PIECES, type Group, type Layout } from './layouts';
 import { Flight, STRIDE } from './motion';
 import { ORDER_COUNT } from './orders';
 import { DEPTH, FRAME, REACH, type Quality, type Renderer } from './renderer';
+import { Walls, type Wall } from './walls';
 import { createWebGL } from './webgl';
 import { createWebGPU } from './webgpu';
 import { clamp, linear, lookAt, mix, multiply, normalize, ortho, perspective, project, type Mat4, type Vec3 } from './math';
@@ -18,6 +19,8 @@ export interface Shot {
   /** sRGB, from 0 to 1. */
   ground: Vec3;
   night: number;
+  /** The words around the picture. Nothing in the air passes behind them. */
+  walls: Wall[];
 }
 
 export interface Hit {
@@ -44,6 +47,7 @@ export class Stage {
   /** Runs before every frame, with the seconds since the last one. */
   tick: ((now: number, dt: number) => void) | undefined;
 
+  private walls = new Walls();
   private frame = new Float32Array(FRAME);
   private view!: Mat4;
   private eye: Vec3 = [0, 0, 0];
@@ -64,6 +68,7 @@ export class Stage {
   private max: Vec3 = [0, 0, 0];
   private angle: [number, number] = [0, 0];
   private settled = false;
+  private shownAt = -Infinity;
   /** Degrees added by the pointer. */
   private sway: [number, number] = [0, 0];
   private swayTo: [number, number] = [0, 0];
@@ -156,6 +161,7 @@ export class Stage {
   show(layout: Layout, spread = 0.75, duration = 1.25) {
     if (this.still) return this.place(layout);
     this.flight.go(layout, this.now, spread, duration);
+    this.shownAt = this.now;
     this.setLabels(layout, this.now + spread + duration * 0.7);
     this.dirty = true;
   }
@@ -205,7 +211,9 @@ export class Stage {
     this.tick?.(this.now, dt);
     const shot = this.shot();
 
-    const k = this.settled ? 1 - Math.exp(-dt / 0.3) : 1;
+    // With a new picture the camera sets off slowly: the pieces are still where the last one was.
+    const lag = 0.3 + 0.9 * Math.exp((this.shownAt - this.now) / 0.35);
+    const k = this.settled ? 1 - Math.exp(-dt / lag) : 1;
     let drift = 0;
     const ease = (a: number[], b: readonly number[], by: number) => {
       for (let i = 0; i < b.length; i++) {
@@ -227,7 +235,10 @@ export class Stage {
     this.aim(shot);
     const changed = this.write(shot);
     if (changed || flew || this.dirty || drift > 0.002) {
-      this.renderer.draw(this.frame, this.flight.out, this.cast);
+      const { out, loose, flying } = this.flight;
+      const { view, right, top, width, height } = this;
+      const pieces = this.walls.bend(out, loose, flying ? shot.walls : [], { view, right, top, tan: TAN, width, height }, dt);
+      this.renderer.draw(this.frame, pieces, this.cast);
       this.dirty = false;
       this.cast = false;
     }

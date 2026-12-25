@@ -42,6 +42,7 @@ one chart to the next. In a chart they are the thin slices of its bars; on the w
 | `orders.ts` | Makes the orders. They come out the same every time, and their sums are the figures on the page |
 | `layouts.ts` | Where each piece goes in each picture, how round it is there, and the labels |
 | `motion.ts` | Moves the pieces from one picture to another |
+| `walls.ts` | Keeps the pieces in the air off the words |
 | `stage.ts` | The camera, the labels, pointing at a piece, and when to draw |
 | `webgpu.ts`, `webgl.ts` | The two renderers. A change to the shading goes in both |
 | `describe.ts` | The words and the queries that go with each picture |

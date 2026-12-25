@@ -2,6 +2,7 @@
 // the bar someone opens, who is looking, and the small pieces further down.
 
 import { Stage, type Shot } from './scene/stage';
+import type { Wall } from './scene/walls';
 import * as layouts from './scene/layouts';
 import type { Layout, Question } from './scene/layouts';
 import { QUESTIONS, VIEWERS, figures, hiddenNote, source } from './scene/describe';
@@ -44,6 +45,7 @@ interface Chapter {
   name: ChapterName;
   el: HTMLElement;
   frame: HTMLElement;
+  words: HTMLElement[];
   ground: Vec3;
   night: number;
 }
@@ -53,6 +55,7 @@ const chapters: Chapter[] = $$('[data-chapter]').map((el) => ({
   name: el.dataset.chapter as ChapterName,
   el,
   frame: $('[data-frame]', el),
+  words: $$('.pin > :not(.frame, .legend, .text), .text > *', el),
   ground: rgb(getComputedStyle(el).getPropertyValue('--ground').trim()),
   night: el.classList.contains('night') ? 1 : 0,
 }));
@@ -83,6 +86,8 @@ function viewOf(l: Layout, name: ChapterName): [number, number] {
 }
 
 const height = () => innerHeight;
+/** In one column, the words of two chapters are between their pictures. The width is the one in site.css. */
+const stacked = matchMedia('(max-width: 900px)');
 let current: Chapter = chapters[0];
 let shownLayout: Layout | undefined;
 let covered = false;
@@ -110,23 +115,61 @@ function rectOf(c: Chapter) {
   return { x: r.left, y: r.top, width: r.width, height: r.height };
 }
 
+const written = document.createRange();
+
+/** The edges of a chapter's words that face its picture. */
+function wallsOf(c: Chapter): Wall[] {
+  const f = c.frame.getBoundingClientRect();
+  const walls = new Map<string, Wall>();
+  for (const el of c.words) {
+    // A title's box goes on after its words.
+    written.selectNodeContents(el);
+    const r = (/^H\d$/.test(el.tagName) ? written : el).getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > height()) continue;
+    const beside = r.right <= f.left + 40 ? 'right' : r.left >= f.right - 40 ? 'left' : undefined;
+    const edge = beside ?? (r.top + r.bottom < f.top + f.bottom ? 'bottom' : 'top');
+    const id = `${c.name} ${edge}`;
+    const other = walls.get(id);
+    const outer = edge === 'right' || edge === 'bottom' ? Math.max : Math.min;
+    walls.set(id, {
+      id,
+      edge,
+      at: outer(r[edge], other?.at ?? r[edge]),
+      from: Math.min(r.left, other?.from ?? r.left),
+      to: Math.max(r.right, other?.to ?? r.right),
+    });
+  }
+  return [...walls.values()];
+}
+
 function currentShot(): Shot {
   const { a, b, t } = where();
   current = t > 0.5 ? b : a;
   const layout = shownLayout ?? layoutFor(current.name);
   const from = rectOf(a);
   const to = a === b ? from : rectOf(b);
+  // There the picture does not travel behind the words: it fades out in its place and in again in the next one.
+  const way = stacked.matches ? Math.round(t) : t;
+  root.style.setProperty('--seen', stacked.matches ? clamp((Math.abs(t - 0.5) - 0.05) / 0.2).toFixed(3) : '1');
   const rect = {
-    x: mix(from.x, to.x, t),
-    y: mix(from.y, to.y, t),
-    width: mix(from.width, to.width, t),
-    height: mix(from.height, to.height, t),
+    x: mix(from.x, to.x, way),
+    y: mix(from.y, to.y, way),
+    width: mix(from.width, to.width, way),
+    height: mix(from.height, to.height, way),
   };
   // Two colored papers mixed halfway are mud: the way from one to the other goes by a pale one.
   const pale = a.night || b.night ? 0 : 2.6 * t * (1 - t);
   const ground = a.ground.map((v, i) => mix(mix(v, b.ground[i], t), [1, 0.975, 0.93][i], pale)) as Vec3;
   root.style.setProperty('--here', `rgb(${ground.map((v) => Math.round(v * 255)).join(' ')})`);
-  return { rect, min: layout.min, max: layout.max, view: viewOf(layout, current.name), ground, night: mix(a.night, b.night, t) };
+  return {
+    rect,
+    min: layout.min,
+    max: layout.max,
+    view: viewOf(layout, current.name),
+    ground,
+    night: mix(a.night, b.night, t),
+    walls: still ? [] : wallsOf(current),
+  };
 }
 
 /* The solid part covers the scene: then nothing is drawn, and the next picture is prepared. */

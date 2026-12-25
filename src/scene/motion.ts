@@ -15,6 +15,8 @@ export class Flight {
   readonly out = new Float32Array(PIECES * STRIDE);
   /** Added to each piece's light, by hovering and by the reading in the night scene. */
   readonly glow = new Float32Array(PIECES);
+  /** How much each piece is in the air: 0 at rest, 1 on its way or waiting for its turn to leave. */
+  readonly loose = new Float32Array(PIECES);
   /** Something changes place in this frame. */
   moving = false;
   /** Pieces are still on their way to this picture. */
@@ -78,6 +80,7 @@ export class Flight {
       const t = (now - this.start[i]) / this.length[i];
       if (t <= 0) {
         flying = true;
+        this.loose[i] = 1;
         continue;
       }
 
@@ -100,6 +103,7 @@ export class Flight {
           sink = -Math.min(goal.y * 0.055, 1.1) * Math.sin(17 * since) * fade;
           swell = 1 + 0.16 * Math.cos(17 * since) * fade;
         }
+        this.loose[i] = 0;
         out[s] = goal.x;
         out[s + 1] = goal.y + sink;
         out[s + 2] = goal.z;
@@ -122,6 +126,7 @@ export class Flight {
       // Where it is on its way.
       const u = smooth(t);
       const v = 1 - u;
+      this.loose[i] = 1 - smoothstep(0.75, 1, u);
       const x0 = from[s];
       const y0 = from[s + 1];
       const z0 = from[s + 2];
