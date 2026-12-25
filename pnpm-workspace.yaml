@@ -1,0 +1,5 @@
+# svgo asks for a css-select and a css-what with known faults; their next versions do not have them. To take out once
+# svgo asks for those itself.
+overrides:
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
