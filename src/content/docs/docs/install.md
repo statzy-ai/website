@@ -56,12 +56,12 @@ Keep the value of `SECRET_KEY`: a new container needs the same one to read what 
 The image holds the credentials of your databases, so each one is signed when it is published, by the project's release workflow and without a key anyone keeps (Sigstore). With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/), this says whether a version was made there and not touched since:
 
 ```bash
-cosign verify ghcr.io/statzy-ai/statzy:0.4.0 \
-  --certificate-identity https://github.com/statzy-ai/statzy/.github/workflows/release.yml@refs/tags/v0.4.0 \
+cosign verify ghcr.io/statzy-ai/statzy:0.4.2 \
+  --certificate-identity https://github.com/statzy-ai/statzy/.github/workflows/release.yml@refs/tags/v0.4.2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-It also carries the proof of which commit it was built from (`gh attestation verify oci://ghcr.io/statzy-ai/statzy:0.4.0 --repo statzy-ai/statzy`) and the list of the packages in it (`docker buildx imagetools inspect ghcr.io/statzy-ai/statzy:0.4.0 --format '{{ json .SBOM }}'`). Images are signed from version 0.4.0.
+It also carries the proof of which commit it was built from (`gh attestation verify oci://ghcr.io/statzy-ai/statzy:0.4.2 --repo statzy-ai/statzy`) and the list of the packages in it (`docker buildx imagetools inspect ghcr.io/statzy-ai/statzy:0.4.2 --format '{{ json .SBOM }}'`). Images are signed from version 0.4.0.
 
 ## Running it
 
@@ -146,7 +146,7 @@ The backup folder and its files can be read only by the user that made them: the
 ## Upgrade
 
 1. Back up first (above): an upgrade changes the database, and the way back is that backup.
-2. Get the new version: `git pull` in the source folder, then with Docker `docker compose up -d` in `deploy/`, which downloads the image of that version (`docker compose build` before it if you run your own changes; without the source, download the release's `compose.yaml` again); from the source code, `pnpm install`, `pnpm run build` and a restart.
+2. Get the new version: `git pull` in the source folder, then with Docker `docker compose up -d` in `deploy/`, which downloads the image of that version (`docker compose build` before it if you run your own changes; without the source, download the release's `compose.yaml` again); from the source code, `pnpm install`, `pnpm run build`, `npx playwright install chromium` if it draws PDFs with Playwright's browser (it downloads nothing when that version is already there), and a restart.
 3. On start, the server brings the database to the new version (the log lists each change it applies) before it answers anyone. With several processes, upgrade them all: the database is changed by the first that starts.
 
 The changes of each version are in [CHANGELOG.md](https://github.com/statzy-ai/statzy/blob/master/CHANGELOG.md), with what to do before or after when a version needs it.
