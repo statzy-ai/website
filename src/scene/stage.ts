@@ -1,7 +1,7 @@
-// The scene behind the page: owns the renderer, the camera, the blocks in flight and the words
+// The scene behind the page: owns the renderer, the camera, the pieces in flight and the words
 // over them. The page tells it which picture to show and which part of the window to show it in.
 
-import { BLOCKS, type Group, type Layout } from './layouts';
+import { PIECES, type Group, type Layout } from './layouts';
 import { Flight, STRIDE } from './motion';
 import { ORDER_COUNT } from './orders';
 import { DEPTH, FRAME, REACH, type Quality, type Renderer } from './renderer';
@@ -80,7 +80,7 @@ export class Stage {
     private still: boolean,
   ) {
     this.shot = shot;
-    this.flight = new Flight(first);
+    this.flight = new Flight(first, still);
     this.frame.set(depthRange(SUN, UP), 16);
     this.frame.set(depthRange(UP, [0, 0, -1]), 32);
     this.resize();
@@ -98,8 +98,8 @@ export class Stage {
   }) {
     const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     const quality: Quality = small
-      ? { shadow: 1024, sky: 512, shadowTaps: 9, skyTaps: 10 }
-      : { shadow: 2048, sky: 1024, shadowTaps: 16, skyTaps: 20 };
+      ? { steps: [2, 2], shadow: 1024, sky: 512, shadowTaps: 9, skyTaps: 10 }
+      : { steps: [5, 2], shadow: 2048, sky: 1024, shadowTaps: 16, skyTaps: 20 };
     let { canvas } = options;
     let renderer: Renderer | null = null;
     let stage: Stage | undefined;
@@ -189,7 +189,7 @@ export class Stage {
     cancelAnimationFrame(this.raf);
   }
 
-  /** Draws fewer pixels on a machine that cannot keep up while blocks fly. */
+  /** Draws fewer pixels on a machine that cannot keep up while pieces fly. */
   private watch(ms: number) {
     if (!this.flight.moving || ms > 400) return;
     this.slow = this.slow * 0.94 + (ms > 24 ? 0.06 : 0);
@@ -357,22 +357,20 @@ export class Stage {
     for (let i = 0; i < ORDER_COUNT; i++) {
       const s = i * STRIDE;
       if (out[s + 1] < 0) continue;
-      // Blocks at rest are turned by a quarter at most, so their boxes stay boxes.
-      const hx = out[s + 8] + 0.06;
-      const hy = out[s + 9] + 0.03;
-      const hz = out[s + 10] + 0.06;
-      const alongX = Math.abs(out[s + 6]) > 0.6;
-      const facing = Math.abs(out[s + 4]) > 0.6;
-      const half = alongX ? [hy, hx, hz] : facing ? [hx, hz, hy] : [hx, hy, hz];
-      let near = -Infinity;
-      let far = Infinity;
-      for (let a = 0; a < 3; a++) {
-        const inv = 1 / d[a];
-        const t1 = (out[s + a] - half[a] - this.eye[a]) * inv;
-        const t2 = (out[s + a] + half[a] - this.eye[a]) * inv;
-        near = Math.max(near, Math.min(t1, t2));
-        far = Math.min(far, Math.max(t1, t2));
-      }
+      // A piece at rest is a round disc that lies along one of the three axes.
+      const along = Math.abs(out[s + 6]) > 0.6 ? 0 : Math.abs(out[s + 4]) > 0.6 ? 2 : 1;
+      const [u, v] = [(along + 1) % 3, (along + 2) % 3];
+      const wide = out[s + 8] + 0.05;
+      const ou = this.eye[u] - out[s + u];
+      const ov = this.eye[v] - out[s + v];
+      const a = d[u] * d[u] + d[v] * d[v];
+      const b = ou * d[u] + ov * d[v];
+      const root = b * b - a * (ou * ou + ov * ov - wide * wide);
+      if (root < 0) continue;
+      const t1 = (out[s + along] - out[s + 9] - this.eye[along]) / d[along];
+      const t2 = (out[s + along] + out[s + 9] - this.eye[along]) / d[along];
+      const near = Math.max((-b - Math.sqrt(root)) / a, Math.min(t1, t2));
+      const far = Math.min((-b + Math.sqrt(root)) / a, Math.max(t1, t2));
       if (near <= far && near > 0 && near < best) {
         best = near;
         order = i;
@@ -389,4 +387,4 @@ export class Stage {
   }
 }
 
-export { BLOCKS };
+export { PIECES };

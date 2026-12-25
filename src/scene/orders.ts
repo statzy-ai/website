@@ -1,6 +1,6 @@
 // The page's data: the orders of a made-up shop, the same ones on the server and in the browser.
 // Everything the page says about them (totals, tables, queries) is computed from this list, so
-// the figures in the text and the blocks in the scene can never disagree.
+// the figures in the text and the pieces in the scene can never disagree.
 
 export const STORES = ['North', 'Center', 'South', 'Online'] as const;
 export const CATEGORIES = ['Electronics', 'Clothing', 'Home', 'Toys', 'Garden'] as const;

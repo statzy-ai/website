@@ -1,7 +1,7 @@
-// Draws the blocks with WebGPU. Three passes: the depth seen from the light (a shadow that softens
+// Draws the pieces with WebGPU. Three passes: the depth seen from the light (a shadow that softens
 // with distance), the depth seen from above (how much sky each point sees), and the picture.
 
-import { BLOCK_COUNT, DEPTH, FRAME, REACH, block, type Quality, type Renderer } from './renderer';
+import { PIECE_COUNT, DEPTH, FRAME, REACH, piece, type Quality, type Renderer } from './renderer';
 import { STRIDE } from './motion';
 
 const shader = (q: Quality) => /* wgsl */ `
@@ -21,13 +21,13 @@ struct Frame {
 @group(0) @binding(2) var skyMap: texture_depth_2d;
 @group(0) @binding(3) var compare: sampler_comparison;
 
-struct Block {
+struct Piece {
   @location(0) corner: vec3f,
-  @location(1) normal: vec3f,
+  @location(1) outward: vec3f,
   @location(2) place: vec4f,   // position; glow
   @location(3) turn: vec4f,
   @location(4) half: vec4f,    // half size; dim
-  @location(5) color: vec4f,
+  @location(5) color: vec4f,   // color; roundness
 }
 struct Point {
   @builtin(position) clip: vec4f,
@@ -40,23 +40,37 @@ struct Point {
 fn rotate(q: vec4f, v: vec3f) -> vec3f {
   return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
-fn shape(b: Block) -> vec3f {
-  let h = b.half.xyz;
-  let r = min(0.07, min(h.x, min(h.y, h.z)) * 0.5);
-  return b.place.xyz + rotate(b.turn, b.corner * (h - r) + b.normal * r);
+// Half its size. One with light on it stands out a little.
+fn size(b: Piece) -> vec3f {
+  let out = 1.0 + 0.14 * b.place.w;
+  return b.half.xyz * vec3f(out, 1.0, out);
+}
+// How much of the piece is rounding, on each axis. From above a piece is always round. From 0 to 1 its rim goes from a
+// clean edge, which stacks without a seam, to a full one; from 1 to 2 the ends give up their straight part too, and a
+// long piece is a drop.
+fn rounding(b: Piece) -> vec3f {
+  let h = size(b);
+  let wide = min(h.x, h.z);
+  let k = b.color.w;
+  let rim = mix(min(0.004, h.y), min(h.y, wide), min(k, 1.0));
+  return vec3f(wide, mix(rim, h.y, max(k - 1.0, 0.0)), wide);
+}
+fn shape(b: Piece) -> vec3f {
+  let r = rounding(b);
+  return b.place.xyz + rotate(b.turn, b.corner * (size(b) - r) + b.outward * r);
 }
 
-@vertex fn blockVertex(b: Block) -> Point {
+@vertex fn pieceVertex(b: Piece) -> Point {
   var p: Point;
   p.world = shape(b);
-  p.normal = rotate(b.turn, b.normal);
+  p.normal = rotate(b.turn, normalize(b.outward / rounding(b)));
   p.clip = f.view * vec4f(p.world, 1.0);
   p.color = b.color.rgb;
   p.state = vec2f(b.place.w, b.half.w);
   return p;
 }
-@vertex fn sunVertex(b: Block) -> @builtin(position) vec4f { return f.light * vec4f(shape(b), 1.0); }
-@vertex fn skyVertex(b: Block) -> @builtin(position) vec4f { return f.sky * vec4f(shape(b), 1.0); }
+@vertex fn sunVertex(b: Piece) -> @builtin(position) vec4f { return f.light * vec4f(shape(b), 1.0); }
+@vertex fn skyVertex(b: Piece) -> @builtin(position) vec4f { return f.sky * vec4f(shape(b), 1.0); }
 
 fn toMap(m: mat4x4f, p: vec3f) -> vec3f {
   let c = m * vec4f(p, 1.0);
@@ -110,7 +124,7 @@ fn encode(c: vec3f) -> vec3f {
   return select(1.055 * pow(v, vec3f(1.0 / 2.4)) - 0.055, v * 12.92, v <= vec3f(0.0031308));
 }
 
-@fragment fn blockColor(p: Point) -> @location(0) vec4f {
+@fragment fn pieceColor(p: Point) -> @location(0) vec4f {
   let n = normalize(p.normal);
   let v = normalize(f.eye.xyz - p.world);
   let turn = grain(p.clip.xy);
@@ -184,16 +198,19 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
   context.configure({ device, format, alphaMode: 'opaque' });
 
   const module = device.createShaderModule({ code: shader(q) });
-  const { vertices, index } = block();
   const buffer = (data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, usage: number) => {
     const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(b, 0, data);
     return b;
   };
-  const vertexBuffer = buffer(vertices, GPUBufferUsage.VERTEX);
-  const indexBuffer = buffer(index, GPUBufferUsage.INDEX);
-  const blockBuffer = device.createBuffer({
-    size: BLOCK_COUNT * STRIDE * 4,
+  const mesh = (steps: number) => {
+    const { vertices, index } = piece(steps);
+    return { vertices: buffer(vertices, GPUBufferUsage.VERTEX), index: buffer(index, GPUBufferUsage.INDEX), count: index.length };
+  };
+  const fine = mesh(q.steps[0]);
+  const plain = mesh(q.steps[1]);
+  const pieceBuffer = device.createBuffer({
+    size: PIECE_COUNT * STRIDE * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const frameBuffer = device.createBuffer({ size: FRAME * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -248,10 +265,10 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
       depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
       multisample: { count: 4 },
     });
-  const [sunPipeline, skyPipeline, blockPipeline, floorPipeline] = await Promise.all([
+  const [sunPipeline, skyPipeline, piecePipeline, floorPipeline] = await Promise.all([
     depth('sunVertex'),
     depth('skyVertex'),
-    color('blockVertex', 'blockColor', true),
+    color('pieceVertex', 'pieceColor', true),
     color('floorVertex', 'floorColor', false),
   ]);
 
@@ -272,13 +289,13 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
   let picture: GPUTexture | undefined;
   let pictureDepth: GPUTexture | undefined;
 
-  const blocksIn = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, group: GPUBindGroup) => {
+  const piecesIn = (pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, group: GPUBindGroup, m: typeof fine) => {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.setVertexBuffer(0, vertexBuffer);
-    pass.setVertexBuffer(1, blockBuffer);
-    pass.setIndexBuffer(indexBuffer, 'uint16');
-    pass.drawIndexed(index.length, BLOCK_COUNT);
+    pass.setVertexBuffer(0, m.vertices);
+    pass.setVertexBuffer(1, pieceBuffer);
+    pass.setIndexBuffer(m.index, 'uint16');
+    pass.drawIndexed(m.count, PIECE_COUNT);
   };
 
   return {
@@ -292,10 +309,10 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
       picture = device.createTexture({ size: [width, height], format, sampleCount: 4, usage });
       pictureDepth = device.createTexture({ size: [width, height], format: 'depth24plus', sampleCount: 4, usage });
     },
-    draw(frame, blocks, moved) {
+    draw(frame, pieces, moved) {
       if (!picture || !pictureDepth) return;
       device.queue.writeBuffer(frameBuffer, 0, frame);
-      device.queue.writeBuffer(blockBuffer, 0, blocks);
+      device.queue.writeBuffer(pieceBuffer, 0, pieces);
       const encoder = device.createCommandEncoder();
       if (moved) {
         for (const [target, pipeline] of [
@@ -306,7 +323,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
             colorAttachments: [],
             depthStencilAttachment: { view: target.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
           });
-          blocksIn(pass, pipeline, frameGroup);
+          piecesIn(pass, pipeline, frameGroup, plain);
           pass.end();
         }
       }
@@ -322,7 +339,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, q: Quality, onLost
         ],
         depthStencilAttachment: { view: pictureDepth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
       });
-      blocksIn(pass, blockPipeline, fullGroup);
+      piecesIn(pass, piecePipeline, fullGroup, fine);
       pass.setPipeline(floorPipeline);
       pass.setBindGroup(0, fullGroup);
       pass.draw(4);

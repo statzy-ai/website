@@ -69,7 +69,7 @@ function layoutFor(name: ChapterName): Layout {
     case 'access':
       return once(`stores/${viewer}`, () => layouts.weeks(orders, VIEWERS[viewer].stores));
     case 'host':
-      return once('cube', () => layouts.cube(orders));
+      return once('globe', () => layouts.globe(orders));
     case 'end':
       return once('mark', () => layouts.mark(orders));
   }
@@ -496,4 +496,9 @@ const settle = () => {
 fillPicker();
 $('[data-open-other]').hidden = false;
 headerTone();
-void startScene().then(() => ('requestIdleCallback' in window ? requestIdleCallback(settle) : setTimeout(settle, 300)));
+const idle = (work: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(work) : setTimeout(work, 300));
+void startScene().then(() => {
+  idle(settle);
+  // The mark takes the longest to work out: once the first picture is at rest, where nobody notices.
+  setTimeout(() => idle(() => layoutFor('end')), 7000);
+});

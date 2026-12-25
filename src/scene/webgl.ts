@@ -1,7 +1,7 @@
 // The same picture with WebGL 2, for browsers without WebGPU. The shaders follow webgpu.ts line by
 // line: a change in one goes in the other.
 
-import { BLOCK_COUNT, DEPTH, REACH, block, type Quality, type Renderer } from './renderer';
+import { PIECE_COUNT, DEPTH, REACH, piece, type Quality, type Renderer } from './renderer';
 import { STRIDE } from './motion';
 
 const shared = /* glsl */ `#version 300 es
@@ -21,37 +21,47 @@ layout(std140) uniform Frame {
 } f;
 `;
 
-const blockShape = /* glsl */ `
+const pieceShape = /* glsl */ `
 layout(location = 0) in vec3 corner;
-layout(location = 1) in vec3 normal;
+layout(location = 1) in vec3 outward;
 layout(location = 2) in vec4 place;
 layout(location = 3) in vec4 turn;
 layout(location = 4) in vec4 halfSize;
 layout(location = 5) in vec4 color;
 vec3 rotate(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+vec3 size() {
+  float grown = 1.0 + 0.14 * place.w;
+  return halfSize.xyz * vec3(grown, 1.0, grown);
+}
+vec3 rounding() {
+  vec3 h = size();
+  float wide = min(h.x, h.z);
+  float k = color.w;
+  float rim = mix(min(0.004, h.y), min(h.y, wide), min(k, 1.0));
+  return vec3(wide, mix(rim, h.y, max(k - 1.0, 0.0)), wide);
+}
 vec3 shape() {
-  vec3 h = halfSize.xyz;
-  float r = min(0.07, min(h.x, min(h.y, h.z)) * 0.5);
-  return place.xyz + rotate(turn, corner * (h - r) + normal * r);
+  vec3 r = rounding();
+  return place.xyz + rotate(turn, corner * (size() - r) + outward * r);
 }
 // The matrices give a depth from 0 to 1; WebGL clips from -1 to 1.
 vec4 clip(vec4 p) { return vec4(p.xy, p.z * 2.0 - p.w, p.w); }
 `;
 
-const blockVertex = `${shared}${blockShape}
+const pieceVertex = `${shared}${pieceShape}
 out vec3 world;
 out vec3 side;
 flat out vec3 paint;
 flat out vec2 state;
 void main() {
   world = shape();
-  side = rotate(turn, normal);
+  side = rotate(turn, normalize(outward / rounding()));
   paint = color.rgb;
   state = vec2(place.w, halfSize.w);
   gl_Position = clip(f.view * vec4(world, 1.0));
 }`;
 
-const depthVertex = (map: 'light' | 'sky') => `${shared}${blockShape}
+const depthVertex = (map: 'light' | 'sky') => `${shared}${pieceShape}
 void main() { gl_Position = clip(f.${map} * vec4(shape(), 1.0)); }`;
 
 const nothing = `#version 300 es
@@ -107,7 +117,7 @@ vec3 encode(vec3 c) {
 }
 `;
 
-const blockColor = (q: Quality) => /* glsl */ `${lights(q)}
+const pieceColor = (q: Quality) => /* glsl */ `${lights(q)}
 in vec3 world;
 in vec3 side;
 flat in vec3 paint;
@@ -205,37 +215,43 @@ export function createWebGL(canvas: HTMLCanvasElement, q: Quality): Renderer | n
     programs = [
       program(depthVertex('light'), nothing),
       program(depthVertex('sky'), nothing),
-      program(blockVertex, blockColor(q)),
+      program(pieceVertex, pieceColor(q)),
       program(floorVertex, floorColor(q)),
     ];
   } catch (e) {
     console.warn(e);
     return null;
   }
-  const [sunProgram, skyProgram, blockProgram, floorProgram] = programs;
+  const [sunProgram, skyProgram, pieceProgram, floorProgram] = programs;
 
-  const { vertices, index } = block();
   const frameBuffer = gl.createBuffer();
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, frameBuffer);
 
-  const solid = gl.createVertexArray();
-  gl.bindVertexArray(solid);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-  const blockBuffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, blockBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER, BLOCK_COUNT * STRIDE * 4, gl.DYNAMIC_DRAW);
-  for (let k = 0; k < 4; k++) {
-    gl.enableVertexAttribArray(2 + k);
-    gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, STRIDE * 4, k * 16);
-    gl.vertexAttribDivisor(2 + k, 1);
-  }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+  const pieceBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, PIECE_COUNT * STRIDE * 4, gl.DYNAMIC_DRAW);
+  const mesh = (steps: number) => {
+    const { vertices, index } = piece(steps);
+    const array = gl.createVertexArray();
+    gl.bindVertexArray(array);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffer);
+    for (let k = 0; k < 4; k++) {
+      gl.enableVertexAttribArray(2 + k);
+      gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, STRIDE * 4, k * 16);
+      gl.vertexAttribDivisor(2 + k, 1);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+    return { array, count: index.length };
+  };
+  const fine = mesh(q.steps[0]);
+  const rough = mesh(q.steps[1]);
   const empty = gl.createVertexArray();
 
   const map = (size: number) => {
@@ -275,14 +291,14 @@ export function createWebGL(canvas: HTMLCanvasElement, q: Quality): Renderer | n
       canvas.width = width;
       canvas.height = height;
     },
-    draw(frame, blocks, moved) {
+    draw(frame, pieces, moved) {
       gl.bindBuffer(gl.UNIFORM_BUFFER, frameBuffer);
       gl.bufferData(gl.UNIFORM_BUFFER, frame, gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, blockBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, blocks, gl.DYNAMIC_DRAW);
-      gl.bindVertexArray(solid);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pieceBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, pieces, gl.DYNAMIC_DRAW);
 
       if (moved) {
+        gl.bindVertexArray(rough.array);
         for (let unit = 0; unit < 3; unit++) {
           gl.activeTexture(gl.TEXTURE0 + unit);
           gl.bindTexture(gl.TEXTURE_2D, null);
@@ -297,7 +313,7 @@ export function createWebGL(canvas: HTMLCanvasElement, q: Quality): Renderer | n
           gl.viewport(0, 0, m.size, m.size);
           gl.clear(gl.DEPTH_BUFFER_BIT);
           gl.useProgram(p);
-          gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, BLOCK_COUNT);
+          gl.drawElementsInstanced(gl.TRIANGLES, rough.count, gl.UNSIGNED_SHORT, 0, PIECE_COUNT);
         }
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
@@ -316,8 +332,9 @@ export function createWebGL(canvas: HTMLCanvasElement, q: Quality): Renderer | n
         gl.bindTexture(gl.TEXTURE_2D, texture as WebGLTexture);
         gl.bindSampler(unit, s as WebGLSampler);
       });
-      gl.useProgram(blockProgram);
-      gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, BLOCK_COUNT);
+      gl.useProgram(pieceProgram);
+      gl.bindVertexArray(fine.array);
+      gl.drawElementsInstanced(gl.TRIANGLES, fine.count, gl.UNSIGNED_SHORT, 0, PIECE_COUNT);
       gl.disable(gl.CULL_FACE);
       gl.useProgram(floorProgram);
       gl.bindVertexArray(empty);

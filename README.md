@@ -22,7 +22,7 @@ pnpm check      # types, in the pages and the scripts
 | `src/pages/index.astro` | The landing page |
 | `src/components/home/` | The landing page's sections, in the order they appear: `Story`, `Make`, `Features`, `Install` |
 | `src/home.ts` | What the landing page does: scrolling, the questions, the viewers, the small demos |
-| `src/scene/` | The blocks behind the landing page, drawn with WebGPU, or WebGL where there is none |
+| `src/scene/` | The orders behind the landing page, drawn with WebGPU, or WebGL where there is none |
 | `src/site.ts` | The version and the repository's address the landing page shows |
 | `public/scene/` | One picture of each chapter, for browsers that cannot draw the scene |
 | `src/layouts/Site.astro` | The landing page's header, footer and metadata |
@@ -34,15 +34,15 @@ pnpm check      # types, in the pages and the scripts
 
 ## The scene
 
-The landing page draws a made-up shop's 5,482 orders, one block each, and moves the same blocks from
-one chart to the next.
+The landing page draws a made-up shop's 5,482 orders, one piece each, and moves the same pieces from
+one chart to the next. In a chart they are the thin slices of its bars; on the way they are drops.
 
 | File in `src/scene/` | What it does |
 |---|---|
 | `orders.ts` | Makes the orders. They come out the same every time, and their sums are the figures on the page |
-| `layouts.ts` | Where each block goes in each picture, and its labels |
-| `motion.ts` | Moves the blocks from one picture to another |
-| `stage.ts` | The camera, the labels, pointing at a block, and when to draw |
+| `layouts.ts` | Where each piece goes in each picture, how round it is there, and the labels |
+| `motion.ts` | Moves the pieces from one picture to another |
+| `stage.ts` | The camera, the labels, pointing at a piece, and when to draw |
 | `webgpu.ts`, `webgl.ts` | The two renderers. A change to the shading goes in both |
 | `describe.ts` | The words and the queries that go with each picture |
 
